@@ -1,145 +1,125 @@
 """Аналитические расчёты на основе Pandas и NumPy.
 
-Покрывает требования ТЗ (минимум три аналитические операции) и добавляет:
-- доходность за выбранный период;
+Показатели по каждому активу:
+- доходность за период;
 - средняя дневная доходность;
-- волатильность (стд. отклонение дневной доходности);
+- волатильность (стандартное отклонение дневной доходности);
 - максимальная просадка;
-- корреляция дневной доходности;
-- скользящие средние SMA-7 и SMA-30;
-- динамика объёмов;
-- RSI-14;
-- сравнение изменения цен между монетами.
+- средние и минимальные/максимальные цены;
+- оборот торгов в USDT (quote_volume).
 """
 import numpy as np
 import pandas as pd
 
+SUMMARY_COLUMNS = [
+    "coin", "coin_name", "records", "start_date", "end_date",
+    "start_price_usd", "latest_price_usd", "change_period_pct",
+    "average_daily_return_pct", "volatility_pct",
+    "max_price_usd", "min_price_usd", "average_price_usd",
+    "max_drawdown_pct",
+    "average_quote_volume_usd", "latest_quote_volume_usd", "quote_volume_change_pct",
+]
+
+
+def _half_change(values):
+    """Изменение средней второй половины к первой, %."""
+    if values is None or len(values) < 2:
+        return np.nan
+    mid = len(values) // 2
+    return _safe_change(float(np.mean(values.iloc[:mid])), float(np.mean(values.iloc[mid:])))
+
+
+def _safe_change(first, last):
+    if first is None or first == 0 or pd.isna(first) or pd.isna(last):
+        return np.nan
+    return (last / first - 1) * 100
+
 
 def build_summary(df):
-    """Сводная статистика по каждой монете."""
+    """Сводная статистика по каждой монете (без смешивания активов)."""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=SUMMARY_COLUMNS)
     rows = []
     for coin, group in df.groupby("coin"):
         group = group.sort_values("date")
         prices = group["close"].dropna()
-        returns = group["daily_return_pct"].dropna()
-        volumes = group["volume"].dropna()
         if prices.empty:
             continue
-        start_price, last_price = prices.iloc[0], prices.iloc[-1]
-        row = {
+        returns = group["daily_return_pct"].dropna()
+        quote_volumes = group["quote_volume"].dropna()
+        start_price, last_price = float(prices.iloc[0]), float(prices.iloc[-1])
+        rows.append({
             "coin": coin,
+            "coin_name": group["coin_name"].dropna().iloc[0]
+                if group["coin_name"].notna().any() else coin,
+            "records": int(len(group)),
+            "start_date": group["date"].min().date(),
+            "end_date": group["date"].max().date(),
             "start_price_usd": start_price,
             "latest_price_usd": last_price,
-            "change_period_pct": (last_price / start_price - 1) * 100 if start_price else np.nan,
-            "average_daily_return_pct": returns.mean() if len(returns) else np.nan,
-            "volatility_pct": returns.std(ddof=1) if len(returns) > 1 else np.nan,
-            "max_price_usd": prices.max(),
-            "min_price_usd": prices.min(),
-            "max_drawdown_pct": group["drawdown_pct"].min(),
-            "average_volume_usd": volumes.mean() if len(volumes) else np.nan,
-            "latest_volume_usd": volumes.iloc[-1] if len(volumes) else np.nan,
-            "volume_change_pct": (volumes.iloc[-1] / volumes.iloc[0] - 1) * 100
-                if len(volumes) > 1 and volumes.iloc[0] else np.nan,
-            "rsi_latest": group["rsi_14"].dropna().iloc[-1] if "rsi_14" in group.columns and not group["rsi_14"].dropna().empty else np.nan,
-            "sma_7": group["sma_7"].dropna().iloc[-1] if "sma_7" in group.columns and not group["sma_7"].dropna().empty else np.nan,
-            "sma_30": group["sma_30"].dropna().iloc[-1] if "sma_30" in group.columns and not group["sma_30"].dropna().empty else np.nan,
-            "records": len(group),
-        }
-        rows.append(row)
+            "change_period_pct": _safe_change(start_price, last_price),
+            "average_daily_return_pct": float(np.mean(returns)) if len(returns) else np.nan,
+            "volatility_pct": float(np.std(returns, ddof=1)) if len(returns) > 1 else np.nan,
+            "max_price_usd": float(np.max(prices)),
+            "min_price_usd": float(np.min(prices)),
+            "average_price_usd": float(np.mean(prices)),
+            "max_drawdown_pct": float(group["drawdown_pct"].min()),
+            "average_quote_volume_usd": float(np.mean(quote_volumes)) if len(quote_volumes) else np.nan,
+            "latest_quote_volume_usd": float(quote_volumes.iloc[-1]) if len(quote_volumes) else np.nan,
+            # Изменение оборота = средняя второй половины к первой (как в
+            # calculate_volume_dynamics), чтобы не было противоречий между разделами.
+            "quote_volume_change_pct": _half_change(quote_volumes),
+        })
     if not rows:
-        return pd.DataFrame()
-    return pd.DataFrame(rows).sort_values("change_period_pct", ascending=False).reset_index(drop=True)
-
-
-def compare_api_sources(df):
-    """Сравнение столбцов close для разных источников (если есть)."""
-    close_cols = [c for c in ["close", "last_price", "binance_close", "cg_price"] if c in df.columns]
-    if len(close_cols) < 2:
-        return pd.DataFrame(columns=["coin", "average_difference_pct", "maximum_difference_pct"])
-    primary, secondary = close_cols[0], close_cols[1]
-    merged = df[["date", "coin", primary, secondary]].dropna(subset=[primary, secondary])
-    if merged.empty:
-        return pd.DataFrame(columns=["coin", "average_difference_pct", "maximum_difference_pct"])
-    merged["difference_pct"] = (merged[primary] - merged[secondary]).abs() / merged[secondary].replace(0, np.nan) * 100
-    result = merged.groupby("coin", as_index=False).agg(
-        average_difference_pct=("difference_pct", "mean"),
-        maximum_difference_pct=("difference_pct", "max"),
-        matched_days=("difference_pct", "count"),
-    )
-    return result.sort_values("average_difference_pct")
-
-
-def calculate_correlations(df):
-    """Корреляция дневной доходности между монетами (мин_periods=3)."""
-    if df.empty or "daily_return_pct" not in df.columns:
-        return pd.DataFrame()
-    pivot = df.pivot_table(index="date", columns="coin", values="daily_return_pct")
-    return pivot.corr(min_periods=3)
+        return pd.DataFrame(columns=SUMMARY_COLUMNS)
+    return (pd.DataFrame(rows)[SUMMARY_COLUMNS]
+            .sort_values("change_period_pct", ascending=False)
+            .reset_index(drop=True))
 
 
 def calculate_drawdowns(df):
-    """Максимальная просадка по каждой монете."""
-    if df.empty or "drawdown_pct" not in df.columns:
+    """Максимальная просадка по каждой монете (отрицательное значение, %)."""
+    if df is None or df.empty or "drawdown_pct" not in df.columns:
         return pd.DataFrame(columns=["coin", "max_drawdown_pct"])
-    return df.groupby("coin", as_index=False).agg(
-        max_drawdown_pct=("drawdown_pct", "min"),
-    )
+    return (df.groupby("coin", as_index=False)
+              .agg(max_drawdown_pct=("drawdown_pct", "min"))
+              .sort_values("max_drawdown_pct")
+              .reset_index(drop=True))
 
 
 def calculate_volume_dynamics(df):
-    """Динамика объёмов: средние за первую и вторую половины периода."""
-    if df.empty or "volume" not in df.columns:
-        return pd.DataFrame()
-    result = []
+    """Оборот торгов (USDT) по каждой монете: средние половины периода и тренд."""
+    if df is None or df.empty or "quote_volume" not in df.columns:
+        return pd.DataFrame(columns=["coin", "first_half_avg_usd",
+                                     "second_half_avg_usd", "trend_pct"])
+    rows = []
     for coin, group in df.groupby("coin"):
         group = group.sort_values("date")
-        volumes = group["volume"].dropna()
+        volumes = group["quote_volume"].dropna()
         if len(volumes) < 2:
             continue
         mid = len(volumes) // 2
-        result.append({
+        first_avg = float(np.mean(volumes.iloc[:mid]))
+        second_avg = float(np.mean(volumes.iloc[mid:]))
+        rows.append({
             "coin": coin,
-            "volume_first_half_avg": volumes.iloc[:mid].mean(),
-            "volume_second_half_avg": volumes.iloc[mid:].mean(),
-            "volume_trend_pct": (volumes.iloc[-1] / volumes.iloc[0] - 1) * 100
-                if volumes.iloc[0] else np.nan,
+            "first_half_avg_usd": first_avg,
+            "second_half_avg_usd": second_avg,
+            # Тренд = изменение средней второй половины к первой (согласовано
+            # с показанными средними, устойчивее сравнения двух крайних дней).
+            "trend_pct": _safe_change(first_avg, second_avg),
         })
-    return pd.DataFrame(result) if result else pd.DataFrame()
+    return pd.DataFrame(rows) if rows else pd.DataFrame(
+        columns=["coin", "first_half_avg_usd", "second_half_avg_usd", "trend_pct"])
 
 
-def calculate_rolling_metrics(df, window=30):
-    """Дневные метрики за скользящее окно: средняя доходность и волатильность."""
-    metrics = []
-    for coin, group in df.groupby("coin"):
-        group = group.sort_values("date")
-        ret = group["daily_return_pct"].dropna()
-        if len(ret) < window:
-            continue
-        metrics.append({
-            "coin": coin,
-            "rolling_avg_return": ret.iloc[-window:].mean(),
-            "rolling_volatility": ret.iloc[-window:].std(ddof=1),
-            "min_price_period": group["close"].min(),
-            "max_price_period": group["close"].max(),
-            "price_range_pct": (group["close"].max() / group["close"].min() - 1) * 100,
-        })
-    return pd.DataFrame(metrics) if metrics else pd.DataFrame()
-
-
-def print_analysis(summary, api_comparison, correlations, drawdowns, volume_dynamics=None):
+def print_analysis(summary, drawdowns, volume_dynamics):
     """Вывести все расчёты в консоль."""
     print("\n=== СВОДНАЯ СТАТИСТИКА ===")
     print(summary.to_string(index=False, float_format=lambda x: f"{x:,.4f}"))
-    print("\n=== РАСХОЖДЕНИЯ ИСТОЧНИКОВ ===")
-    if not api_comparison.empty:
-        print(api_comparison.to_string(index=False, float_format=lambda x: f"{x:,.4f}"))
-    else:
-        print("Нет нескольких источников для сравнения.")
-    print("\n=== КОРРЕЛЯЦИЯ ДНЕВНОЙ ДОХОДНОСТИ ===")
-    print(correlations.to_string(float_format=lambda x: f"{x:,.3f}"))
     print("\n=== МАКСИМАЛЬНЫЕ ПРОСАДКИ ===")
     print(drawdowns.to_string(index=False, float_format=lambda x: f"{x:,.3f}"))
     if volume_dynamics is not None and not volume_dynamics.empty:
-        print("\n=== ДИНАМИКА ОБЪЁМОВ ===")
-        print(volume_dynamics.to_string(index=False, float_format=lambda x: f"{x:,.4f}"))
+        print("\n=== ДИНАМИКА ОБОРОТА ТОРГОВ (USDT) ===")
+        print(volume_dynamics.to_string(index=False, float_format=lambda x: f"{x:,.2f}"))
     print("\nИсторические результаты не гарантируют будущую доходность.")

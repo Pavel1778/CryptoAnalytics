@@ -1,21 +1,21 @@
 """Очистка, проверка и подготовка рыночных данных к анализу.
 
-Выполняет требования ТЗ по обработке данных:
+Требования ТЗ по обработке данных:
 - проверка типов и структуры;
 - проверка пропусков;
 - обработка некорректных значений (нули, отрицательные цены);
 - удаление дубликатов;
 - фильтрация и сортировка;
-- расчёт производных показателей (доходность, просадка, скользящие средние, RSI).
+- расчёт производных показателей отдельно по каждой монете.
 """
 import numpy as np
 import pandas as pd
 
-# Столбцы, обязательные для анализа (минимум дата, монета, цена закрытия).
 REQUIRED_COLUMNS = ["date", "coin", "close"]
-NUMERIC_COLUMNS = ["open", "high", "low", "close", "volume", "quote_volume",
-                   "trades", "last_price", "change_24h_pct", "volume_24h",
-                   "quote_volume_24h", "high_24h", "low_24h", "trades_24h"]
+NUMERIC_COLUMNS = ["open", "high", "low", "close", "volume", "quote_volume", "trades"]
+
+DERIVED_COLUMNS = ["daily_return_pct", "cumulative_max", "drawdown_pct",
+                   "sma_7", "sma_30", "quote_volume_sma_7"]
 
 
 def validate_structure(df):
@@ -27,33 +27,18 @@ def validate_structure(df):
     return problems
 
 
-def calculate_rsi(close, period=14):
-    """RSI Уайлдера по серии цен закрытия. Требует >= period+1 наблюдений."""
-    delta = close.diff()
-    gain = delta.clip(lower=0)
-    loss = -delta.clip(upper=0)
-    # Среднее по Уайлдеру (сглаживание)
-    avg_gain = gain.ewm(alpha=1 / period, min_periods=period, adjust=False).mean()
-    avg_loss = loss.ewm(alpha=1 / period, min_periods=period, adjust=False).mean()
-    rs = avg_gain / avg_loss.replace(0, np.nan)
-    rsi = 100 - 100 / (1 + rs)
-    # Если потерь нет вовсе, RSI формально равен 100
-    rsi[(avg_loss == 0) & (avg_gain > 0)] = 100.0
-    return rsi
-
-
 def process_data(raw):
     """Очистить данные и добавить производные показатели по каждой монете."""
-    if raw.empty:
-        return raw.copy()
+    if raw is None or raw.empty:
+        return pd.DataFrame()
     df = raw.copy()
 
-    # 1. Типы данных: дата и числовые столбцы
+    # 1. Типы данных
     df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.normalize()
     for col in NUMERIC_COLUMNS:
-        if col in df.columns:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
-        else:
+        df[col] = pd.to_numeric(df[col], errors="coerce") if col in df.columns else np.nan
+    for col in ["coin", "coin_name"]:
+        if col not in df.columns:
             df[col] = np.nan
 
     # 2. Некорректные значения: цены и объёмы должны быть положительными
@@ -65,31 +50,39 @@ def process_data(raw):
     df["coin"] = df["coin"].astype(str).str.upper().str.strip()
     df = df.drop_duplicates(["date", "coin"], keep="last")
 
-    # 4. Фильтрация: минимум 2 наблюдения на монету (нужны для расчёта доходности)
+    # 4. Фильтрация: минимум 2 наблюдения на монету (нужны для доходности)
     counts = df.groupby("coin")["close"].transform("count")
     df = df[counts >= 2]
 
-    # 5. Сортировка
+    # 5. Сортировка — строго по монете и дате
     df = df.sort_values(["coin", "date"]).reset_index(drop=True)
 
-    # 6. Производные показатели (группируем по монете)
-    grouped = df.groupby("coin")
+    # 6. Производные показатели (только внутри каждой монеты)
+    grouped = df.groupby("coin", group_keys=False)
     df["daily_return_pct"] = grouped["close"].pct_change() * 100
-    df["drawdown_pct"] = grouped["close"].transform(lambda s: (s / s.cummax() - 1) * 100)
+    df["cumulative_max"] = grouped["close"].cummax()
+    df["drawdown_pct"] = (df["close"] / df["cumulative_max"] - 1) * 100
     df["sma_7"] = grouped["close"].transform(lambda s: s.rolling(7, min_periods=7).mean())
     df["sma_30"] = grouped["close"].transform(lambda s: s.rolling(30, min_periods=30).mean())
-    df["volume_sma_7"] = grouped["volume"].transform(lambda s: s.rolling(7, min_periods=7).mean())
-    df["rsi_14"] = grouped["close"].transform(lambda s: calculate_rsi(s, 14))
-    return df
+    df["quote_volume_sma_7"] = grouped["quote_volume"].transform(
+        lambda s: s.rolling(7, min_periods=7).mean())
+
+    # Колонки в предсказуемом порядке
+    ordered = (["date", "coin", "coin_name", "open", "high", "low", "close",
+                "volume", "quote_volume", "trades"] + DERIVED_COLUMNS)
+    return df[[c for c in ordered if c in df.columns]].reset_index(drop=True)
 
 
 def data_quality_report(df):
     """Краткая сводка о пропусках и объёме данных (для вывода в консоль)."""
     lines = [f"Записей всего: {len(df)}"]
-    if df.empty:
+    if df is None or df.empty:
         return "\n".join(lines)
     lines.append(f"Активы: {', '.join(sorted(df['coin'].unique()))}")
     lines.append(f"Период: {df['date'].min().date()} — {df['date'].max().date()}")
-    missing = df[["close", "volume", "daily_return_pct", "rsi_14"]].isna().sum()
+    per_coin = df.groupby("coin").size()
+    lines.append("Записей по активам: " + ", ".join(f"{c}={n}" for c, n in per_coin.items()))
+    missing = df[["close", "quote_volume", "daily_return_pct"]].isna().sum()
     lines.append("Пропуски: " + ", ".join(f"{k}={v}" for k, v in missing.items()))
+    lines.append(f"Дубликаты (date, coin): {int(df.duplicated(['date', 'coin']).sum())}")
     return "\n".join(lines)

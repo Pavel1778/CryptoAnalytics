@@ -1,306 +1,346 @@
-"""ИИ-анализ: две независимые модели через единый OpenRouter API.
+"""Двухэтапный ИИ-анализ через независимых провайдеров (OpenRouter, Groq, GigaChat, Gemini).
 
-Особенности:
-- обе модели получают один и тот же подготовленный набор рассчитанных
-  показателей (только фактические данные программы);
-- модели сами не придумывают числа — системный промпт это запрещает;
-- подробная диагностика HTTP-ошибок: код, тело ответа, провайдер, этап;
-- ключ API не выводится в консоль/логи;
-- ошибка первой модели не блокирует вторую;
-- сравнение ответов двух моделей и проверка ключевых полей.
+ТЗ требует применения ИИ минимум на двух этапах. Здесь это именно два этапа,
+а не две модели на одной задаче:
+
+  Этап 1 — АНАЛИЗ.  Провайдер AI_STAGE1_PROVIDER получает рассчитанные программой
+            показатели и формирует структурированные выводы (JSON).
+  Этап 2 — ПРОВЕРКА. Провайдер AI_STAGE2_PROVIDER получает ТЕ ЖЕ показатели и
+            выводы первого этапа и независимо подтверждает/оспаривает их.
+
+Программа сверяет ответы с фактическими расчётами и сохраняет полную историю:
+провайдер, модель, промпт, ответ, время, статус, ошибки, результат проверки.
+
+Никакие ответы не имитируются: если провайдер не ответил — это фиксируется.
 """
+from __future__ import annotations
+
 import json
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-import requests
 
-from config import (
-    OPENROUTER_BASE_URL, OPENROUTER_API_KEY,
-    OPENROUTER_MODEL_1, OPENROUTER_MODEL_2,
-    OPENROUTER_MAX_TOKENS, REQUEST_TIMEOUT,
-)
+import config
+from modules.ai_providers import get_provider
 
 SYSTEM_PROMPT = """Ты — аналитик данных криптовалютного рынка.
-Тебе передают ТОЛЬКО рассчитанные программой показатели (доходность, волатильность,
-просадки, корреляции, RSI, скользящие средние, объёмы).
-СТРОГО ЗАПРЕЩЕНО придумывать любые числа, цены, объёмы, события или факты.
-Используй исключительно числа из переданных данных. Если показатель отсутствует — скажи об этом.
+Тебе передают ТОЛЬКО рассчитанные программой показатели (доходность за период,
+средняя дневная доходность, волатильность, максимальная просадка, средние и
+минимальные/максимальные цены, оборот торгов в USDT).
+СТРОГО ЗАПРЕЩЕНО придумывать числа, цены, объёмы, события или факты.
+Используй исключительно числа из переданных данных. Если показателя нет — скажи об этом.
 Не давай финансовых рекомендаций и не обещай доходность.
 
 Верни ТОЛЬКО корректный JSON без Markdown-обрамления с полями:
 {
-  "summary": "краткий аналитический вывод (строка)",
-  "strongest_asset": "тикер из данных или null",
-  "weakest_asset": "тикер из данных или null",
-  "highest_volatility_asset": "тикер из данных или null",
-  "most_promising": "тикер, который модель считает наиболее перспективным, или null",
-  "riskiest_asset": "тикер с повышенным риском, или null",
-  "key_observations": ["наблюдение 1", "..."],
+  "summary": "краткий аналитический вывод",
+  "strongest_asset": "тикер или null",
+  "weakest_asset": "тикер или null",
+  "highest_volatility_asset": "тикер или null",
   "risks": ["риск 1", "..."],
-  "confidence": "низкая | средняя | высокая",
-  "evidence": [{"claim": "утверждение", "data_basis": "какой показатель подтверждает"}]
-}
-Если данных недостаточно, прямо укажи это и используй null для неопределённых полей."""
+  "confidence": "низкая | средняя | высокая"
+}"""
+
+REVIEW_SYSTEM_PROMPT = """Ты — независимый ревьюер аналитических выводов.
+Тебе передают рассчитанные программой показатели и выводы другой модели.
+Проверь, согласуются ли эти выводы с фактическими числами. Не придумывай числа.
+Верни ТОЛЬКО корректный JSON без Markdown-обрамления с полями:
+{
+  "verdict": "подтверждаю | частично | не подтверждаю",
+  "strongest_asset_agree": true/false/null,
+  "weakest_asset_agree": true/false/null,
+  "volatility_agree": true/false/null,
+  "comment": "краткое обоснование",
+  "confidence": "низкая | средняя | высокая"
+}"""
+
+TRANSIENT_KINDS = {"TIMEOUT", "CONNECTION", "REQUEST", "RATE_LIMIT", "SERVER",
+                   "EMPTY_CONTENT"}
+
+PROVIDER_NAMES = ["openrouter", "groq", "gigachat", "gemini"]
 
 
-def _classify_error(status_code):
-    if status_code == 400:
-        return "BAD_REQUEST", "Некорректный запрос (проверьте формат/модель)"
-    if status_code == 401:
-        return "AUTH", "Ошибка авторизации: неверный API-ключ"
-    if status_code == 402:
-        return "BILLING", "Недостаточно кредитов/лимитов на OpenRouter"
-    if status_code == 403:
-        return "FORBIDDEN", "Доступ запрещён"
-    if status_code == 404:
-        return "MODEL_NOT_FOUND", "Модель не найдена (устаревший model ID)"
-    if status_code == 429:
-        return "RATE_LIMIT", "Превышен лимит запросов (rate limit)"
-    if status_code in (500, 502, 503, 504):
-        return "SERVER", "Провайдер недоступен (временная ошибка сервера)"
-    return "HTTP_ERROR", f"HTTP ошибка {status_code}"
-
-
-def _safe_body(response):
-    """Тело ответа без утечки ключей."""
-    try:
-        body = response.text
-    except Exception:
-        return "<недоступно>"
-    if OPENROUTER_API_KEY:
-        body = body.replace(OPENROUTER_API_KEY, "<API_KEY_HIDDEN>")
-    # Обрезаем до разумного размера
-    return body[:800] if len(body) > 800 else body
-
-
-def _extract_json(content):
-    if isinstance(content, dict):
-        return content
-    text = str(content or "").strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", text, re.S)
-        if not match:
-            raise ValueError("Ответ модели не содержит JSON")
-        return json.loads(match.group(0))
-
-
-def call_model(model_id, user_prompt):
-    """Вызвать одну модель через OpenRouter.
-
-    Возвращает (parsed_dict, None) при успехе или (None, error_dict) при ошибке.
-    """
-    stage = "initialization"
-    if not OPENROUTER_API_KEY:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "NO_KEY", "message": "Не задан OPENROUTER_API_KEY в .env"}
-
-    url = f"{OPENROUTER_BASE_URL}/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://localhost/cryptoanalytics",
-        "X-Title": "CryptoAnalytics 2.0",
-    }
-    payload = {
-        "model": model_id,
-        "temperature": 0.2,
-        "max_tokens": OPENROUTER_MAX_TOKENS,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
-        ],
-    }
-
-    stage = "network request"
-    try:
-        response = requests.post(url, headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
-    except requests.exceptions.Timeout:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "TIMEOUT", "message": f"Превышен таймаут {REQUEST_TIMEOUT} сек"}
-    except requests.exceptions.ConnectionError as exc:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "CONNECTION", "message": f"Нет подключения: {exc}"}
-    except requests.exceptions.RequestException as exc:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "REQUEST", "message": str(exc)}
-
-    stage = "HTTP response"
-    if response.status_code != 200:
-        kind, message = _classify_error(response.status_code)
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": kind, "status_code": response.status_code,
-                      "message": message, "body": _safe_body(response)}
-
-    stage = "response parsing"
-    try:
-        body = response.json()
-    except ValueError:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "INVALID_JSON", "message": "Ответ не является JSON",
-                      "body": _safe_body(response)}
-
-    if "error" in body:
-        err = body["error"]
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "API_ERROR", "message": str(err.get("message", err)),
-                      "status_code": err.get("code")}
-
-    stage = "extract content"
-    try:
-        message = body["choices"][0]["message"]
-        content = message.get("content")
-        if not content and message.get("reasoning"):
-            # некоторые reasoning-модели кладут ответ в reasoning
-            content = message["reasoning"]
-    except (KeyError, IndexError, TypeError) as exc:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "MISSING_CONTENT", "message": f"Нет choices[0].message: {exc}",
-                      "body": _safe_body(response)}
-
-    if not content:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "EMPTY_CONTENT", "message": "Модель вернула пустой ответ"}
-
-    stage = "JSON parsing"
-    try:
-        parsed = _extract_json(content)
-    except (ValueError, json.JSONDecodeError) as exc:
-        return None, {"stage": stage, "provider": "OpenRouter", "model": model_id,
-                      "kind": "JSON_PARSE", "message": f"Не удалось разобрать JSON: {exc}",
-                      "raw_content": str(content)[:500]}
-
-    parsed["_provider"] = "OpenRouter"
-    parsed["_model"] = model_id
-    parsed["_usage"] = body.get("usage", {})
-    return parsed, None
-
-
-def _build_user_prompt(summary, correlations, drawdowns, volume_dynamics=None):
-    """Собрать компактную сводку фактических расчётов для моделей."""
-    data = {"summary": _to_records(summary), "correlations": _to_records(correlations),
-            "drawdowns": _to_records(drawdowns)}
-    if volume_dynamics is not None and not volume_dynamics.empty:
-        data["volume_dynamics"] = _to_records(volume_dynamics)
-    return (
-        "Проанализируй переданные рассчитанные показатели. "
-        "Опирайся только на эти числа, не придумывай других. "
-        "Сравни активы, отметь ограничения выборки.\n\n"
-        "ДАННЫЕ:\n" + json.dumps(data, ensure_ascii=False, default=str, indent=2)
-    )
-
-
-def _to_records(obj):
+def _records(obj):
+    if obj is None:
+        return []
     if isinstance(obj, dict):
-        return {k: (None if isinstance(v, float) and v != v else v) for k, v in obj.items()}
+        return [{k: (None if isinstance(v, float) and v != v else v) for k, v in obj.items()}]
     try:
         rounded = obj.round(5)
         return rounded.where(rounded.notna(), None).to_dict(orient="records")
     except Exception:
-        return obj.to_dict()
+        return obj.to_dict(orient="records")
 
 
-def _validate_model_fields(model_name, answer, summary):
-    checks = []
-    if summary.empty:
-        return checks
+def build_stage1_prompt(summary, drawdowns=None, volume_dynamics=None):
+    data = {"summary": _records(summary)}
+    if drawdowns is not None and not drawdowns.empty:
+        data["max_drawdown"] = _records(drawdowns)
+    if volume_dynamics is not None and not volume_dynamics.empty:
+        data["volume_dynamics_usdt"] = _records(volume_dynamics)
+    return (
+        "Проанализируй рассчитанные показатели. Опирайся только на эти числа. "
+        "Сравни активы, отметь ограничения выборки.\n\nДАННЫЕ:\n"
+        + json.dumps(data, ensure_ascii=False, default=str, indent=2)
+    )
+
+
+def build_stage2_prompt(summary, stage1_text, drawdowns=None, volume_dynamics=None):
+    data = {"summary": _records(summary)}
+    if drawdowns is not None and not drawdowns.empty:
+        data["max_drawdown"] = _records(drawdowns)
+    if volume_dynamics is not None and not volume_dynamics.empty:
+        data["volume_dynamics_usdt"] = _records(volume_dynamics)
+    return (
+        "Ниже — рассчитанные программой показатели и выводы другой модели. "
+        "Проверь их соответствие фактическим числам.\n\nПОКАЗАТЕЛИ:\n"
+        + json.dumps(data, ensure_ascii=False, default=str, indent=2)
+        + "\n\nВЫВОДЫ ДРУГОЙ МОДЕЛИ:\n" + (stage1_text or "<нет>")
+    )
+
+
+def extract_json(text):
+    if isinstance(text, dict):
+        return text
+    s = str(text or "").strip()
+    s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s, flags=re.I)
+    try:
+        return json.loads(s)
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", s, re.S)
+        if not m:
+            raise ValueError("Ответ не содержит JSON")
+        return json.loads(m.group(0))
+
+
+def _computed_truth(summary):
+    if summary is None or summary.empty:
+        return {}
     best = summary.loc[summary["change_period_pct"].idxmax(), "coin"]
     worst = summary.loc[summary["change_period_pct"].idxmin(), "coin"]
-    volatile = summary.dropna(subset=["volatility_pct"])
-    highest_vol = volatile.loc[volatile["volatility_pct"].idxmax(), "coin"] if not volatile.empty else None
-    expected = {"strongest_asset": best, "weakest_asset": worst, "highest_volatility_asset": highest_vol}
-    for field, actual in expected.items():
-        stated = answer.get(field)
+    vol = summary.dropna(subset=["volatility_pct"])
+    highest_vol = vol.loc[vol["volatility_pct"].idxmax(), "coin"] if not vol.empty else None
+    return {"strongest_asset": best, "weakest_asset": worst,
+            "highest_volatility_asset": highest_vol}
+
+
+def validate_stage1(answer, summary):
+    """Сверить поля ответа этапа 1 с расчётами программы."""
+    truth = _computed_truth(summary)
+    checks = []
+    for field, actual in truth.items():
+        stated = (answer or {}).get(field)
         if stated is None:
             status = "НЕ УКАЗАНО"
-            detail = f"Ожидалось {actual}, модель не назвала актив"
         elif str(stated).upper() == str(actual).upper():
             status = "СОВПАДАЕТ"
-            detail = f"Модель указала {stated}; расчёт показывает {actual}"
         else:
             status = "РАСХОЖДЕНИЕ"
-            detail = f"Модель указала {stated}; расчёт показывает {actual}"
-        checks.append({"model": model_name, "field": field, "status": status, "detail": detail})
+        checks.append({"field": field, "model_value": stated,
+                       "computed_value": actual, "status": status})
     return checks
 
 
-def run_two_model_analysis(summary, correlations, drawdowns, history_dir, volume_dynamics=None):
-    """Запустить обе модели, сравнить и сохранить историю.
+def _call_with_retry(provider, system, user, retries=None):
+    retries = config.AI_RETRIES if retries is None else retries
+    attempt = 0
+    while True:
+        result = provider.complete(system, user)
+        if result.ok or result.error_kind not in TRANSIENT_KINDS or attempt >= retries:
+            return result
+        attempt += 1
+        wait = 3 * attempt
+        print(f"  ⟳ {provider.name}: {result.error_kind}, повтор через {wait} с...")
+        time.sleep(wait)
 
-    Возвращает dict с результатами или None, если обе модели недоступны.
-    """
-    prompt = _build_user_prompt(summary, correlations, drawdowns, volume_dynamics)
-    models = {}
-    errors = {}
 
-    for model_id in (OPENROUTER_MODEL_1, OPENROUTER_MODEL_2):
-        print(f"\nЗапрос к OpenRouter ({model_id})...")
-        parsed, error = call_model(model_id, prompt)
-        if error:
-            errors[model_id] = error
-            print(f"  ✗ {error.get('kind')}: {error.get('message')}")
-            if error.get("status_code"):
-                print(f"    HTTP {error['status_code']}")
-            if error.get("body"):
-                print(f"    Тело ответа: {error['body'][:400]}")
-            if error.get("stage"):
-                print(f"    Этап: {error['stage']}")
-        else:
-            models[model_id] = parsed
-            print(f"  ✓ Получен ответ модели")
+def _parse_or_flag(result):
+    if not result.ok:
+        return None, {"kind": result.error_kind, "message": result.error_message}
+    try:
+        parsed = extract_json(result.text)
+    except (ValueError, json.JSONDecodeError) as exc:
+        return None, {"kind": "JSON_PARSE", "message": str(exc), "raw": result.text[:400]}
+    if not isinstance(parsed, dict):
+        return None, {"kind": "JSON_SHAPE",
+                      "message": "Ответ не является JSON-объектом",
+                      "raw": result.text[:400]}
+    return parsed, None
 
-    if not models:
-        print("\nНи одна модель не вернула ответ.")
+
+def run_two_stage(summary, drawdowns, history_dir, volume_dynamics=None,
+                  stage1_provider=None, stage2_provider=None, meta=None):
+    """Этап 1 (анализ) + этап 2 (проверка). Возвращает dict или None."""
+    stage1_provider = stage1_provider or config.AI_STAGE1_PROVIDER
+    stage2_provider = stage2_provider or config.AI_STAGE2_PROVIDER
+
+    try:
+        p1 = get_provider(stage1_provider)
+        p2 = get_provider(stage2_provider)
+    except ValueError as exc:
+        print(f"Ошибка конфигурации ИИ: {exc}")
         return None
 
-    # Сравнение двух моделей
-    comparison = _compare_models(models)
-    validation = []
-    for model_name, answer in models.items():
-        validation.extend(_validate_model_fields(model_name, answer, summary))
+    stage1_prompt = build_stage1_prompt(summary, drawdowns, volume_dynamics)
+    stages = {}
+
+    print(f"\n[Этап 1 / анализ] {p1.name} ({p1.model})...")
+    r1 = _call_with_retry(p1, SYSTEM_PROMPT, stage1_prompt)
+    answer1, err1 = _parse_or_flag(r1)
+    stages["stage1"] = {
+        "role": "analysis", "provider": p1.name, "model": p1.model,
+        "system_prompt": SYSTEM_PROMPT, "prompt": stage1_prompt,
+        "status": "ok" if answer1 is not None else "error",
+        "latency_s": round(r1.latency_s, 2),
+        "raw_text": r1.text, "answer": answer1, "error": err1,
+    }
+    if err1:
+        print(f"  ✗ этап 1: {err1['kind']}: {err1.get('message', '')}")
+
+    if answer1 is not None:
+        stage2_prompt = build_stage2_prompt(summary, r1.text, drawdowns, volume_dynamics)
+        print(f"[Этап 2 / проверка] {p2.name} ({p2.model})...")
+        r2 = _call_with_retry(p2, REVIEW_SYSTEM_PROMPT, stage2_prompt)
+        answer2, err2 = _parse_or_flag(r2)
+        stages["stage2"] = {
+            "role": "review", "provider": p2.name, "model": p2.model,
+            "system_prompt": REVIEW_SYSTEM_PROMPT, "prompt": stage2_prompt,
+            "status": "ok" if answer2 is not None else "error",
+            "latency_s": round(r2.latency_s, 2),
+            "raw_text": r2.text, "answer": answer2, "error": err2,
+        }
+        if err2:
+            print(f"  ✗ этап 2: {err2['kind']}: {err2.get('message', '')}")
+    else:
+        stages["stage2"] = {
+            "role": "review", "provider": p2.name, "model": p2.model,
+            "status": "skipped",
+            "error": {"kind": "STAGE1_FAILED",
+                      "message": "Проверка пропущена: этап 1 не дал корректного ответа"},
+        }
+
+    if stages["stage1"]["status"] != "ok":
+        print("\nЭтап 1 не дал корректного ответа — сохраняю историю ошибки.")
+
+    validation = validate_stage1(answer1, summary)
+    stage2_verdict = (stages["stage2"].get("answer") or {}) \
+        if stages["stage2"].get("status") == "ok" else {}
 
     result = {
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "models": models,
-        "comparison": comparison,
+        "architecture": "two-stage",
+        "stage1_provider": p1.name,
+        "stage2_provider": p2.name,
+        "stages": stages,
         "validation": validation,
-        "errors": errors,
+        "stage2_verdict": stage2_verdict,
+        "meta": meta or {},
+        "provider": f"{p1.name}+{p2.name}",
+        "configured_models": [p1.model, p2.model],
+        "models": _compat_models(stages),
+        "comparison": _compat_comparison(stages),
+        "errors": _compat_errors(stages),
     }
 
     history_dir = Path(history_dir)
     history_dir.mkdir(parents=True, exist_ok=True)
-    filename = history_dir / f"ai_analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-    filename.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    result["history_file"] = str(filename)
+    fname = history_dir / f"ai_analysis_{datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')}.json"
+    fname.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str),
+                     encoding="utf-8")
+    result["history_file"] = str(fname)
     return result
 
 
-def _compare_models(models):
-    """Сравнить ответы двух моделей по ключевым полям."""
-    names = list(models)
-    if len(names) < 2:
-        return {
-            "note": "Доступна только одна модель — сравнение невозможно",
-            "available_models": names,
-        }
-    a, b = models[names[0]], models[names[1]]
-    fields = ["strongest_asset", "weakest_asset", "highest_volatility_asset",
-              "most_promising", "riskiest_asset"]
+def _compat_models(stages):
+    out = {}
+    for key in ("stage1", "stage2"):
+        st = stages.get(key, {})
+        if st.get("status") == "ok" and st.get("answer") is not None:
+            label = f"{st['provider']} · {st['model']} ({st['role']})"
+            out[label] = st["answer"]
+    return out
+
+
+def _compat_comparison(stages):
+    s2 = stages.get("stage2", {}).get("answer") or {}
     agreements = {}
-    for field in fields:
-        va, vb = a.get(field), b.get(field)
-        if va is None or vb is None:
-            agreements[field] = "недостаточно данных"
-        else:
-            agreements[field] = "СОВПАДАЕТ" if str(va).upper() == str(vb).upper() else "РАСХОЖДЕНИЕ"
-    return {
-        "available_models": names,
+    for field, key in (("strongest_asset", "strongest_asset_agree"),
+                       ("weakest_asset", "weakest_asset_agree"),
+                       ("highest_volatility_asset", "volatility_agree")):
+        agree = s2.get(key)
+        agreements[field] = ("СОВПАДАЕТ" if agree is True else
+                             "РАСХОЖДЕНИЕ" if agree is False else "нет данных")
+    comp = {
+        "available_models": list(_compat_models(stages)),
         "agreements": agreements,
-        "model_1_summary": a.get("summary"),
-        "model_2_summary": b.get("summary"),
-        "model_1_arguments": a.get("key_observations", []),
-        "model_2_arguments": b.get("key_observations", []),
+        "stage2_verdict": s2.get("verdict"),
+        "stage2_comment": s2.get("comment"),
     }
+    if stages.get("stage2", {}).get("status") != "ok":
+        comp["note"] = "Этап 2 (независимая проверка) не дал корректного ответа."
+    return comp
+
+
+def _compat_errors(stages):
+    errors = {}
+    for key in ("stage1", "stage2"):
+        st = stages.get(key, {})
+        if st.get("status") == "error" and st.get("error"):
+            errors[f"{st['provider']} · {st['model']} ({st['role']})"] = st["error"]
+    return errors
+
+
+def run_provider_comparison(summary, drawdowns, history_dir, volume_dynamics=None,
+                            providers=None, meta=None):
+    """Один и тот же запрос ко всем доступным провайдерам. Сохраняет историю."""
+    prompt = build_stage1_prompt(summary, drawdowns, volume_dynamics)
+    names = providers or PROVIDER_NAMES
+
+    rows = []
+    for name in names:
+        try:
+            provider = get_provider(name)
+        except ValueError as exc:
+            rows.append({"provider": name, "model": "-", "key_present": False,
+                         "status": "error", "error_kind": "UNKNOWN_PROVIDER",
+                         "error_message": str(exc), "latency_s": 0.0,
+                         "answer": None, "validation": []})
+            continue
+        print(f"\n[{name}] {provider.model}...")
+        res = _call_with_retry(provider, SYSTEM_PROMPT, prompt)
+        answer, err = _parse_or_flag(res)
+        checks = validate_stage1(answer, summary) if answer else []
+        row = {
+            "provider": name,
+            "model": provider.model,
+            "key_present": bool(provider.api_key),
+            "status": "ok" if answer is not None else "error",
+            "latency_s": round(res.latency_s, 2),
+            "error_kind": None if answer is not None else (err or {}).get("kind"),
+            "error_message": None if answer is not None else (err or {}).get("message"),
+            "answer": answer,
+            "raw_text": res.text[:2000],
+            "validation": checks,
+        }
+        rows.append(row)
+        if answer is not None:
+            print(f"  ✓ {res.latency_s:.1f}s strongest={answer.get('strongest_asset')}")
+        else:
+            print(f"  ✗ {row['error_kind']}: {row['error_message']}")
+
+    result = {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "kind": "provider_comparison",
+        "prompt": prompt,
+        "system_prompt": SYSTEM_PROMPT,
+        "results": rows,
+        "meta": meta or {},
+    }
+    history_dir = Path(history_dir)
+    history_dir.mkdir(parents=True, exist_ok=True)
+    fname = history_dir / f"ai_providers_{datetime.now().astimezone().strftime('%Y%m%d_%H%M%S')}.json"
+    fname.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str),
+                     encoding="utf-8")
+    result["history_file"] = str(fname)
+    return result

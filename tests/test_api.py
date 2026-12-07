@@ -1,6 +1,8 @@
-"""Тесты модуля api.py — с моками requests (без реальной сети)."""
+"""Тесты modules/api.py — с моками requests (без реальной сети)."""
 from unittest.mock import patch, MagicMock
+
 import pandas as pd
+
 from modules import api
 
 
@@ -12,85 +14,76 @@ def _mock_response(status=200, json_data=None, text=""):
     return resp
 
 
-def test_parse_klines_ok():
-    payload = [
-        [1700000000000, "100", "105", "99", "102", "10", "1700086399999",
-         "1020", "50", "5", "510", "0"],
-        [1700086400000, "102", "106", "101", "104", "11", "1700172799999",
-         "1144", "55", "6", "620", "0"],
-    ]
-    with patch("modules.api.requests.get", return_value=_mock_response(200, payload)):
-        df = api.fetch_binance_klines("BTCUSDT", days=2)
-    assert len(df) == 1  # последняя незакрытая свеча отброшена
-    assert "close" in df.columns
+_KLINES = [
+    [1700000000000, "100", "105", "99", "102", "10", "1700086399999", "1020", "50", "5", "510", "0"],
+    [1700086400000, "102", "106", "101", "104", "11", "1700172799999", "1144", "55", "6", "620", "0"],
+]
 
 
-def test_parse_klines_http_error():
+def test_parse_klines_drops_unclosed_candle():
+    with patch("modules.api.requests.get", return_value=_mock_response(200, _KLINES)):
+        df = api.fetch_klines("BTCUSDT", days=2)
+    assert len(df) == 1
+    assert {"date", "close", "quote_volume", "trades"} <= set(df.columns)
+    assert df["quote_volume"].iloc[0] == 1020
+
+
+def test_fetch_klines_http_error_returns_empty():
     with patch("modules.api.requests.get", return_value=_mock_response(404, {}, "Not found")):
-        df = api.fetch_binance_klines("XXXUSDT", days=2)
+        df = api.fetch_klines("XXXUSDT", days=2)
     assert df.empty
 
 
-def test_parse_klines_rate_limit():
+def test_fetch_klines_rate_limit_returns_empty():
     with patch("modules.api.requests.get", return_value=_mock_response(429, {}, "Rate limit")):
-        df = api.fetch_binance_klines("BTCUSDT", days=2)
+        df = api.fetch_klines("BTCUSDT", days=2)
     assert df.empty
 
 
-def test_parse_klines_connection_error():
+def test_fetch_klines_connection_error_returns_empty():
     import requests
     with patch("modules.api.requests.get", side_effect=requests.exceptions.ConnectionError()):
-        df = api.fetch_binance_klines("BTCUSDT", days=2)
+        df = api.fetch_klines("BTCUSDT", days=2)
     assert df.empty
 
 
-def test_parse_klines_timeout():
+def test_fetch_klines_timeout_returns_empty():
     import requests
     with patch("modules.api.requests.get", side_effect=requests.exceptions.Timeout()):
-        df = api.fetch_binance_klines("BTCUSDT", days=2)
+        df = api.fetch_klines("BTCUSDT", days=2)
     assert df.empty
 
 
-def test_fetch_24hr_ok():
-    payload = {"lastPrice": "50000", "volume": "1234", "quoteVolume": "60000000",
-               "priceChangePercent": "2.5", "highPrice": "51000", "lowPrice": "49000",
-               "count": "100"}
-    with patch("modules.api.requests.get", return_value=_mock_response(200, payload)):
-        result = api.fetch_binance_24hr("BTCUSDT")
-    assert result["last_price"] == 50000
-    assert result["change_24h_pct"] == 2.5
-
-
-def test_fetch_24hr_error():
-    with patch("modules.api.requests.get", return_value=_mock_response(500, {}, "err")):
-        result = api.fetch_binance_24hr("BTCUSDT")
-    assert result == {}
-
-
-def test_collect_market_data():
-    klines = [
-        [1700000000000, "100", "105", "99", "102", "10", "1700086399999", "1020", "50", "5", "510", "0"],
-        [1700086400000, "102", "106", "101", "104", "11", "1700172799999", "1144", "55", "6", "620", "0"],
-    ]
-    ticker = {"lastPrice": "104", "volume": "11", "quoteVolume": "1144",
-              "priceChangePercent": "1.9", "highPrice": "106", "lowPrice": "101", "count": "55"}
-
+def test_fetch_klines_fallback_used_on_error():
     def fake_get(url, params=None, timeout=None):
-        if "klines" in url:
-            return _mock_response(200, klines)
-        return _mock_response(200, ticker)
+        if "data-api.binance.vision" in url:
+            return _mock_response(500, {}, "err")
+        return _mock_response(200, _KLINES)
+
+    with patch("modules.api.requests.get", side_effect=fake_get):
+        df = api.fetch_klines("BTCUSDT", days=2)
+    assert len(df) == 1
+
+
+def test_collect_market_data_raw_columns():
+    def fake_get(url, params=None, timeout=None):
+        return _mock_response(200, _KLINES)
 
     with patch("modules.api.requests.get", side_effect=fake_get), \
          patch("modules.api.time.sleep"):
-        df = api.collect_market_data({"BTC": {"name": "Bitcoin", "binance_symbol": "BTCUSDT"}}, days=2)
+        df = api.collect_market_data(
+            {"BTC": {"name": "Bitcoin", "binance_symbol": "BTCUSDT"}}, days=2)
     assert not df.empty
-    assert "close" in df.columns
+    assert list(df.columns) == api.RAW_COLUMNS
     assert df["coin"].iloc[0] == "BTC"
+    # Сырые данные не содержат производных показателей
+    assert "daily_return_pct" not in df.columns
 
 
 def test_collect_market_data_all_fail():
     import requests
     with patch("modules.api.requests.get", side_effect=requests.exceptions.ConnectionError()), \
          patch("modules.api.time.sleep"):
-        df = api.collect_market_data({"BTC": {"name": "Bitcoin", "binance_symbol": "BTCUSDT"}}, days=2)
+        df = api.collect_market_data(
+            {"BTC": {"name": "Bitcoin", "binance_symbol": "BTCUSDT"}}, days=2)
     assert df.empty
