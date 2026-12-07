@@ -65,9 +65,9 @@ def process_data(raw):
     df["coin"] = df["coin"].astype(str).str.upper().str.strip()
     df = df.drop_duplicates(["date", "coin"], keep="last")
 
-    # 4. Фильтрация: не менее 3 наблюдений на монету, иначе анализ бессмысленен
+    # 4. Фильтрация: минимум 2 наблюдения на монету (нужны для расчёта доходности)
     counts = df.groupby("coin")["close"].transform("count")
-    df = df[counts >= 3]
+    df = df[counts >= 2]
 
     # 5. Сортировка
     df = df.sort_values(["coin", "date"]).reset_index(drop=True)

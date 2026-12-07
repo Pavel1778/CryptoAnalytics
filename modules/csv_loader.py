@@ -40,16 +40,30 @@ def load_csv(path, coin=None):
         print(f"Файл не найден: {path}")
         return pd.DataFrame()
     try:
-        head = pd.read_csv(path, nrows=1)
+        # Читаем первую строку как набор имён столбцов (header по умолчанию)
+        head = pd.read_csv(path, nrows=0)
     except Exception as exc:
         print(f"Не удалось прочитать CSV: {exc}")
         return pd.DataFrame()
 
-    columns = {str(c).strip().lower() for c in head.columns}
-    if PROJECT_FORMAT_COLUMNS <= columns:
+    columns = [str(c).strip().lower() for c in head.columns]
+    column_set = set(columns)
+    vision_columns = {c.lower() for c in BINANCE_VISION_COLUMNS}
+    # Определяем, является ли первая строка заголовком (все имена не числовые).
+    try:
+        numeric_columns = all(float(c) is not None for c in columns)
+    except (ValueError, TypeError):
+        numeric_columns = False
+
+    if PROJECT_FORMAT_COLUMNS <= column_set:
+        # Проектный формат (с заголовком date,coin,close,...)
         frame = _load_project_format(path)
-    elif columns <= {c.lower() for c in BINANCE_VISION_COLUMNS} and "open_time" in columns:
-        frame = _load_binance_vision(path, coin)
+    elif "open_time" in column_set or (not numeric_columns and column_set <= vision_columns):
+        # Формат Binance vision с заголовком
+        frame = _load_binance_vision(path, coin, has_header=True)
+    elif numeric_columns and len(columns) == len(BINANCE_VISION_COLUMNS):
+        # Формат Binance vision без заголовка (12 числовых столбцов)
+        frame = _load_binance_vision(path, coin, has_header=False)
     else:
         print("Неизвестный формат CSV. Ожидаются столбцы date,coin,close "
               "или формат Binance daily klines (open_time,open,high,low,close,...).")
@@ -86,20 +100,16 @@ def _load_project_format(path):
     return df[keep].sort_values(["coin", "date"]).reset_index(drop=True)
 
 
-def _load_binance_vision(path, coin):
+def _load_binance_vision(path, coin, has_header=True):
     if not coin:
         print("Для формата Binance vision укажите тикер, например: BTC")
         return pd.DataFrame()
     try:
-        df = pd.read_csv(path, header=None, names=BINANCE_VISION_COLUMNS)
-    except pd.errors.ParserError:
-        # Файл мог быть скачан с заголовком
-        try:
+        if has_header:
             df = pd.read_csv(path)
             df.columns = [str(c).strip().lower() for c in df.columns]
-        except Exception as exc:
-            print(f"Ошибка чтения CSV (Binance vision): {exc}")
-            return pd.DataFrame()
+        else:
+            df = pd.read_csv(path, header=None, names=BINANCE_VISION_COLUMNS)
     except Exception as exc:
         print(f"Ошибка чтения CSV (Binance vision): {exc}")
         return pd.DataFrame()

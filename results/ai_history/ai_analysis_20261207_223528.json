@@ -1,0 +1,124 @@
+{
+  "created_at": "2026-12-07T19:35:28.789321+00:00",
+  "models": {
+    "nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "summary": "За период в 120 записей все пять активов показали отрицательную доходность: SOL (−19,76%) — наилучший, BTC (−28,46%) — худший. Все RSI ниже 30 (кроме SOL 31,16), цены ниже SMA7 и SMA30 — признак нисходящего тренда. Объёмы выросли у всех активов (от +161% у BNB до +646% у ETH). Корреляции высокие (0,77–0,88), что ограничивает диверсификацию. Максимальные просадки 46–54%. Волатильность лидирует XRP (3,89%).",
+      "strongest_asset": "SOL",
+      "weakest_asset": "BTC",
+      "highest_volatility_asset": "XRP",
+      "most_promising": "BTC",
+      "riskiest_asset": "XRP",
+      "key_observations": [
+        "SOL имеет наименьшие потери за период (−19,76%) и наименьшую максимальную просадку среди лидеров по волатильности.",
+        "BTC показывает самый низкий RSI (22,48) и наибольший рост объёма (+535%), что может указывать на перепроданность и интерес покупателей.",
+        "XRP обладает самой высокой волатильностью (3,89%) и вторым по величине максимальным просадом (−53,23%).",
+        "Все активы торгуются ниже SMA7 и SMA30, подтверждая нисходящий тренд.",
+        "Корреляции между активами варьируются от 0,77 до 0,88, указывая на сильную системную связность.",
+        "Объёмы торгов во второй половине периода значительно превышают первые половины у всех активов."
+      ],
+      "risks": [
+        "Продолжение нисходящего тренда при цене ниже скользящих средних.",
+        "Высокая корреляция снижает эффект диверсификации портфеля.",
+        "Глубокие исторические просадки (46–54%) свидетельствуют о риске крупных убытков.",
+        "Перепроданность по RSI не гарантирует разворот цены.",
+        "Выборка ограничена 120 периодами цен и объёмов; фундаментальные факторы не учтены."
+      ],
+      "confidence": "средняя",
+      "evidence": [
+        {
+          "claim": "SOL — наилучший по доходности за период",
+          "data_basis": "change_period_pct = -19.75875% (максимум среди пяти активов)"
+        },
+        {
+          "claim": "BTC — худший по доходности за период",
+          "data_basis": "change_period_pct = -28.46286% (минимум среди пяти активов)"
+        },
+        {
+          "claim": "XRP — самая высокая волатильность",
+          "data_basis": "volatility_pct = 3.89482% (максимум среди пяти активов)"
+        },
+        {
+          "claim": "BTC — самый низкий RSI",
+          "data_basis": "rsi_latest = 22.47688 (минимум среди пяти активов)"
+        },
+        {
+          "claim": "Все активы ниже SMA7 и SMA30",
+          "data_basis": "latest_price_usd < sma_7 < sma_30 для каждого актива"
+        },
+        {
+          "claim": "Объёмы выросли у всех активов",
+          "data_basis": "volume_change_pct > 100% для всех пяти активов (min 161.07% BNB, max 646.16% ETH)"
+        },
+        {
+          "claim": "Корреляции высокие (0.77–0.88)",
+          "data_basis": "Матрица корреляций: минимальное значение 0.76829 (BNB–XRP), максимальное 0.88 (BTC–ETH)"
+        },
+        {
+          "claim": "Максимальные просадки 46–54%",
+          "data_basis": "max_drawdown_pct: BNB -46.82%, BTC -50.27%, ETH -52.10%, SOL -53.64%, XRP -53.23%"
+        }
+      ],
+      "_provider": "OpenRouter",
+      "_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "_usage": {
+        "prompt_tokens": 2673,
+        "completion_tokens": 2055,
+        "total_tokens": 4728,
+        "cost": 0,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0,
+          "upstream_inference_prompt_cost": 0,
+          "upstream_inference_completions_cost": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 960,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    }
+  },
+  "comparison": {
+    "note": "Доступна только одна модель — сравнение невозможно",
+    "available_models": [
+      "nvidia/nemotron-3-ultra-550b-a55b:free"
+    ]
+  },
+  "validation": [
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "field": "strongest_asset",
+      "status": "СОВПАДАЕТ",
+      "detail": "Модель указала SOL; расчёт показывает SOL"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "field": "weakest_asset",
+      "status": "СОВПАДАЕТ",
+      "detail": "Модель указала BTC; расчёт показывает BTC"
+    },
+    {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "field": "highest_volatility_asset",
+      "status": "СОВПАДАЕТ",
+      "detail": "Модель указала XRP; расчёт показывает XRP"
+    }
+  ],
+  "errors": {
+    "liquid/lfm-3-1.7b:free": {
+      "stage": "JSON parsing",
+      "provider": "OpenRouter",
+      "model": "liquid/lfm-3-1.7b:free",
+      "kind": "JSON_PARSE",
+      "message": "Не удалось разобрать JSON: Expecting value: line 2 column 14 (char 15)",
+      "raw_content": "We need to parse the provided data. The input is a JSON-like structure with \"summary\" array, and other fields like correlations, drawdowns, volume_dynamics etc. But we are asked: \"Тебе передают ТОЛЬКО рассчитанные программой показатели (доходность, волатильность, просадки, корреляции, RSI, скользящие средние, объёмы). Сравни активы, отметь ограничения выборки.\"\n\nWe must output only a specific JSON object with fields:\n{\n  \"summary\": string,\n  \"strongest_asset\": ticker or null,\n  \"weakest_asset\": "
+    }
+  }
+}

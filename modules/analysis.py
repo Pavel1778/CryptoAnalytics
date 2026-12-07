@@ -71,12 +71,16 @@ def compare_api_sources(df):
 
 def calculate_correlations(df):
     """Корреляция дневной доходности между монетами (мин_periods=3)."""
+    if df.empty or "daily_return_pct" not in df.columns:
+        return pd.DataFrame()
     pivot = df.pivot_table(index="date", columns="coin", values="daily_return_pct")
     return pivot.corr(min_periods=3)
 
 
 def calculate_drawdowns(df):
     """Максимальная просадка по каждой монете."""
+    if df.empty or "drawdown_pct" not in df.columns:
+        return pd.DataFrame(columns=["coin", "max_drawdown_pct"])
     return df.groupby("coin", as_index=False).agg(
         max_drawdown_pct=("drawdown_pct", "min"),
     )
@@ -84,6 +88,8 @@ def calculate_drawdowns(df):
 
 def calculate_volume_dynamics(df):
     """Динамика объёмов: средние за первую и вторую половины периода."""
+    if df.empty or "volume" not in df.columns:
+        return pd.DataFrame()
     result = []
     for coin, group in df.groupby("coin"):
         group = group.sort_values("date")
