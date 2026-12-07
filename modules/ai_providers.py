@@ -186,6 +186,10 @@ class GigaChatProvider(BaseProvider):
         self._access_token = None
         self._token_exp = 0.0
 
+    def _verify(self):
+        """TLS всегда проверяется: либо системные корни (True), либо указанный CA-файл."""
+        return config.GIGACHAT_CA_BUNDLE or True
+
     def _get_token(self) -> tuple[str | None, AIResult | None]:
         now = time.time()
         if self._access_token and now < self._token_exp - 30:
@@ -200,7 +204,7 @@ class GigaChatProvider(BaseProvider):
                          "Accept": "application/json"},
                 data={"scope": config.GIGACHAT_SCOPE},
                 timeout=self.timeout,
-                verify=False,
+                verify=self._verify(),
             )
         except requests.exceptions.RequestException as exc:
             kind, msg = _network_error(exc, self.timeout)
@@ -241,7 +245,7 @@ class GigaChatProvider(BaseProvider):
                       "max_tokens": config.AI_MAX_TOKENS,
                       "messages": [{"role": "system", "content": system},
                                    {"role": "user", "content": user}]},
-                timeout=self.timeout, verify=False,
+                timeout=self.timeout, verify=self._verify(),
             )
         except requests.exceptions.RequestException as exc:
             kind, msg = _network_error(exc, self.timeout)

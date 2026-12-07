@@ -25,10 +25,11 @@ def test_validate_structure():
 def test_process_data_adds_derived_columns():
     df = process_data(_raw_frame())
     assert len(df) == 40
-    for col in ["daily_return_pct", "drawdown_pct", "cumulative_max",
-                "sma_7", "sma_30", "quote_volume_sma_7"]:
+    for col in ["daily_return_pct", "drawdown_pct", "cumulative_max"]:
         assert col in df.columns
-    assert "rsi_14" not in df.columns
+    # Устаревшие индикаторы не должны возвращаться в пайплайн
+    for legacy in ["sma_7", "sma_30", "quote_volume_sma_7", "rsi_14"]:
+        assert legacy not in df.columns
 
 
 def test_process_data_cleaning_drops_nan_close_and_duplicates():

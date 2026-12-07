@@ -123,3 +123,32 @@ def print_analysis(summary, drawdowns, volume_dynamics):
         print("\n=== ДИНАМИКА ОБОРОТА ТОРГОВ (USDT) ===")
         print(volume_dynamics.to_string(index=False, float_format=lambda x: f"{x:,.2f}"))
     print("\nИсторические результаты не гарантируют будущую доходность.")
+
+
+def key_insights(summary):
+    """Компактные ключевые выводы: лучший/худший, волатильность, просадка."""
+    if summary is None or summary.empty:
+        return {}
+    def _row(field, mode):
+        sub = summary.dropna(subset=[field])
+        if sub.empty:
+            return None
+        idx = sub[field].idxmax() if mode == "max" else sub[field].idxmin()
+        return sub.loc[idx]
+    best = _row("change_period_pct", "max")
+    worst = _row("change_period_pct", "min")
+    calm = _row("volatility_pct", "min")
+    wild = _row("volatility_pct", "max")
+    deep = _row("max_drawdown_pct", "min")
+    def fmt(row, field, suffix="%"):
+        if row is None:
+            return "—"
+        return f"{row['coin']} ({row[field]:+.2f}{suffix})" if field == "change_period_pct" \
+            else f"{row['coin']} ({row[field]:.2f}{suffix})"
+    return {
+        "best_return": fmt(best, "change_period_pct"),
+        "worst_return": fmt(worst, "change_period_pct"),
+        "lowest_volatility": fmt(calm, "volatility_pct"),
+        "highest_volatility": fmt(wild, "volatility_pct"),
+        "max_drawdown": fmt(deep, "max_drawdown_pct"),
+    }

@@ -14,8 +14,7 @@ import pandas as pd
 REQUIRED_COLUMNS = ["date", "coin", "close"]
 NUMERIC_COLUMNS = ["open", "high", "low", "close", "volume", "quote_volume", "trades"]
 
-DERIVED_COLUMNS = ["daily_return_pct", "cumulative_max", "drawdown_pct",
-                   "sma_7", "sma_30", "quote_volume_sma_7"]
+DERIVED_COLUMNS = ["daily_return_pct", "cumulative_max", "drawdown_pct"]
 
 
 def validate_structure(df):
@@ -62,10 +61,6 @@ def process_data(raw):
     df["daily_return_pct"] = grouped["close"].pct_change() * 100
     df["cumulative_max"] = grouped["close"].cummax()
     df["drawdown_pct"] = (df["close"] / df["cumulative_max"] - 1) * 100
-    df["sma_7"] = grouped["close"].transform(lambda s: s.rolling(7, min_periods=7).mean())
-    df["sma_30"] = grouped["close"].transform(lambda s: s.rolling(30, min_periods=30).mean())
-    df["quote_volume_sma_7"] = grouped["quote_volume"].transform(
-        lambda s: s.rolling(7, min_periods=7).mean())
 
     # Колонки в предсказуемом порядке
     ordered = (["date", "coin", "coin_name", "open", "high", "low", "close",
