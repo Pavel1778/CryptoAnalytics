@@ -35,6 +35,7 @@ CryptoAnalytics/
 ├── .env.example
 ├── README.md
 ├── REPORT.md               # письменный отчёт по ТЗ
+├── docs/FINAL_RELEASE_AUDIT.md  # финальный аудит релиза
 ├── build_presentation.py   # сборка презентации results/presentation.pptx
 ├── modules/
 │   ├── __init__.py
@@ -92,6 +93,7 @@ GROQ_MODEL=openai/gpt-oss-20b
 GIGACHAT_AUTH_KEY=            # base64 client_id:secret
 GIGACHAT_MODEL=GigaChat
 GIGACHAT_SCOPE=GIGACHAT_API_PERS
+GIGACHAT_CA_BUNDLE=            # путь к корневому сертификату Сбера (TLS не отключается)
 
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.5-flash-lite
@@ -166,6 +168,10 @@ python main.py
   программой показатели и формирует выводы (сильнейший/слабейший актив, волатильность, риски).
 - **Этап 2 — проверка.** Провайдер `AI_STAGE2_PROVIDER` получает те же показатели и
   выводы этапа 1 и независимо подтверждает или оспаривает их.
+
+Важно: этапы 1 и 2 должны выполняться **разными** провайдерами. Если
+`AI_STAGE1_PROVIDER == AI_STAGE2_PROVIDER`, независимая проверка невозможна и
+программа откажется запускать двухэтапный анализ с понятным сообщением.
 
 Программа сверяет ключевые поля с расчётами и сохраняет всё в `results/ai_history/*.json`:
 провайдер, модель, промпт, ответ, время ответа, статус, ошибки, результат проверки.

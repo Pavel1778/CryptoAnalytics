@@ -62,6 +62,11 @@ def classify_http(status_code: int) -> tuple[str, str]:
 def _network_error(exc, timeout) -> tuple[str, str]:
     if isinstance(exc, requests.exceptions.Timeout):
         return "TIMEOUT", f"Превышен таймаут {timeout} сек"
+    # TLS-ошибка: сертификат не проходит проверку (например, нет корневого CA Сбера).
+    if isinstance(exc, requests.exceptions.SSLError):
+        return "TLS", ("Ошибка TLS: сертификат сервера не прошёл проверку. "
+                       "Для GigaChat укажите GIGACHAT_CA_BUNDLE (путь к корневому "
+                       "сертификату Сбера). Проверку TLS отключать нельзя.")
     if isinstance(exc, requests.exceptions.ConnectionError):
         return "CONNECTION", "Сеть недоступна или провайдер отклоняет соединение"
     return "REQUEST", f"Ошибка запроса: {type(exc).__name__}"
@@ -190,6 +195,23 @@ class GigaChatProvider(BaseProvider):
         """TLS всегда проверяется: либо системные корни (True), либо указанный CA-файл."""
         return config.GIGACHAT_CA_BUNDLE or True
 
+    def _credential_hint(self) -> str:
+        """Понятная диагностика формата ключа без раскрытия самого ключа."""
+        key = self.api_key or ""
+        import base64 as _b64
+        hint = ("GIGACHAT_AUTH_KEY должен быть base64 от строки 'client_id:client_secret' "
+                "(получается в личном кабинете GigaChat Studio).")
+        if not key:
+            return "Ключ не задан. " + hint
+        try:
+            decoded = _b64.b64decode(key, validate=True).decode("utf-8", "ignore")
+            if ":" not in decoded:
+                return ("Ключ декодируется, но не содержит ':' — ожидается base64 "
+                        "от 'client_id:client_secret'. " + hint)
+        except Exception:
+            return "Ключ не является корректным base64. " + hint
+        return ""
+
     def _get_token(self) -> tuple[str | None, AIResult | None]:
         now = time.time()
         if self._access_token and now < self._token_exp - 30:
@@ -212,6 +234,14 @@ class GigaChatProvider(BaseProvider):
                                   error_message=msg, latency_s=time.time() - start)
         if resp.status_code != 200:
             kind, msg = classify_http(resp.status_code)
+            if kind == "AUTH":
+                hint = self._credential_hint()
+                if hint:
+                    msg = f"{msg}. {hint}"
+                else:
+                    msg = (f"{msg}. Сервер отклонил ключ (credentials doesn't match db data) — "
+                           "проверьте, что ключ активен и относится к выбранному scope "
+                           f"({config.GIGACHAT_SCOPE}).")
             return None, AIResult(self.name, self.model, False, error_kind=kind,
                                   error_message=msg, latency_s=time.time() - start,
                                   raw={"body": _scrub(resp.text, self.api_key)})

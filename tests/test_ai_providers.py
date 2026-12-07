@@ -319,3 +319,94 @@ def test_provider_comparison(tmp_path):
     assert rows["gigachat"]["status"] == "error"
     assert rows["groq"]["answer"]["strongest_asset"] == "BNB"
     assert (tmp_path / res["history_file"].split("/")[-1]).exists()
+
+
+# ----------------------------- independence & review verdicts -----------------------------
+def test_two_stage_same_provider_rejected(tmp_path):
+    """Этапы 1 и 2 не могут быть у одного провайдера — иначе нет независимости."""
+    p = _FakeProvider("groq", [_stage1_json()])
+    with patch.object(aa, "get_provider", side_effect=lambda n, m=None: p):
+        res = aa.run_two_stage(_summary(), pd.DataFrame(), tmp_path,
+                               stage1_provider="groq", stage2_provider="groq")
+    assert res is None
+
+
+def _stage2_json_with(**kwargs):
+    base = {"verdict": "подтверждаю", "strongest_asset_agree": True,
+            "weakest_asset_agree": True, "volatility_agree": True,
+            "comment": "ок", "confidence": "высокая"}
+    base.update(kwargs)
+    return json.dumps(base)
+
+
+def test_two_stage_disagreement_verdict(tmp_path):
+    """Если ревьюер не подтверждает — вердикт сохраняется как расхождение."""
+    p1 = _FakeProvider("groq", [_stage1_json()])
+    p2 = _FakeProvider("gemini", [_stage2_json_with(verdict="не подтверждаю",
+                                                    strongest_asset_agree=False)])
+    fake = {"groq": p1, "gemini": p2}
+    with patch.object(aa, "get_provider", side_effect=lambda n, m=None: fake[n]):
+        res = aa.run_two_stage(_summary(), pd.DataFrame(), tmp_path,
+                               stage1_provider="groq", stage2_provider="gemini")
+    assert res["stages"]["stage2"]["status"] == "ok"
+    assert res["comparison"]["agreements"]["strongest_asset"] == "РАСХОЖДЕНИЕ"
+    assert res["comparison"]["stage2_verdict"] == "не подтверждаю"
+
+
+def test_two_stage_stage2_provider_error(tmp_path):
+    """Ошибка второго провайдера фиксируется, результат первого сохраняется."""
+    p1 = _FakeProvider("groq", [_stage1_json()])
+    p2 = _FakeProvider("gemini", [])  # пустой ответ → ошибка
+    fake = {"groq": p1, "gemini": p2}
+    with patch.object(aa, "get_provider", side_effect=lambda n, m=None: fake[n]):
+        res = aa.run_two_stage(_summary(), pd.DataFrame(), tmp_path,
+                               stage1_provider="groq", stage2_provider="gemini")
+    assert res["stages"]["stage1"]["status"] == "ok"
+    assert res["stages"]["stage2"]["status"] == "error"
+    assert "note" in res["comparison"]
+
+
+def test_gigachat_credential_hint_base64():
+    p = ap.GigaChatProvider(auth_key="not-base64!!")
+    hint = p._credential_hint()
+    assert "base64" in hint
+
+
+def test_gigachat_credential_hint_no_colon():
+    import base64
+    key = base64.b64encode(b"nocolonhere").decode()
+    p = ap.GigaChatProvider(auth_key=key)
+    assert ":" in p._credential_hint()
+
+
+def test_gigachat_credential_hint_ok():
+    import base64
+    key = base64.b64encode(b"client:secret").decode()
+    p = ap.GigaChatProvider(auth_key=key)
+    assert p._credential_hint() == ""
+
+
+def test_gigachat_auth_message_has_guidance():
+    p = ap.GigaChatProvider(auth_key="MDE5")
+    oauth = _resp(401, {"message": "credentials doesn't match db data"})
+    with patch("modules.ai_providers.requests.post", return_value=oauth):
+        r = p.complete("s", "u")
+    assert r.error_kind == "AUTH"
+    assert "base64" in r.error_message.lower() or "credentials" in r.error_message.lower()
+
+
+def test_network_error_classifies_tls():
+    import requests
+    kind, msg = ap._network_error(requests.exceptions.SSLError("cert"), 30)
+    assert kind == "TLS"
+    assert "GIGACHAT_CA_BUNDLE" in msg
+
+
+def test_gigachat_tls_error_reported():
+    p = ap.GigaChatProvider(auth_key="MDE5")
+    import requests
+    with patch("modules.ai_providers.requests.post",
+               side_effect=requests.exceptions.SSLError("cert verify failed")):
+        r = p.complete("s", "u")
+    assert r.error_kind == "TLS"
+    assert "CA_BUNDLE" in r.error_message

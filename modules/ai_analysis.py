@@ -182,6 +182,14 @@ def run_two_stage(summary, drawdowns, history_dir, volume_dynamics=None,
         print(f"Ошибка конфигурации ИИ: {exc}")
         return None
 
+    # Требование независимой проверки: этапы 1 и 2 должны быть у РАЗНЫХ
+    # провайдеров. Один и тот же провайдер на обоих этапах не даёт независимости.
+    if p1.name == p2.name:
+        print(f"Независимая проверка невозможна: этап 1 и этап 2 назначены на одного "
+              f"провайдера ({p1.name}). Задайте AI_STAGE2_PROVIDER отличным от "
+              f"AI_STAGE1_PROVIDER в .env.")
+        return None
+
     stage1_prompt = build_stage1_prompt(summary, drawdowns, volume_dynamics)
     stages = {}
 
