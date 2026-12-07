@@ -183,10 +183,11 @@ def build():
 
     # ---------- Слайд 5: волатильность и риски ----------
     s = _slide(prs)
-    _header(s, "Волатильность и риски", "Волатильность · оборот в USDT · максимальная просадка")
-    _picture(s, CHARTS / "volatility.png", 0.7, 1.95, 4.0)
-    _picture(s, CHARTS / "trading_volume.png", 4.75, 1.95, 4.0)
-    _picture(s, CHARTS / "max_drawdown.png", 8.8, 1.95, 4.0)
+    _header(s, "Волатильность и риски", "Волатильность · оборот в USDT · просадка · риск/доходность")
+    _picture(s, CHARTS / "volatility.png", 0.7, 1.95, 3.0)
+    _picture(s, CHARTS / "trading_volume.png", 3.85, 1.95, 3.0)
+    _picture(s, CHARTS / "max_drawdown.png", 7.0, 1.95, 3.0)
+    _picture(s, CHARTS / "risk_return.png", 10.15, 1.95, 2.9)
     _text(s, 0.7, 6.35, 12.0, 0.6,
           f"Наибольшая волатильность — {ins.get('highest_volatility', '—')}, "
           f"наибольшая просадка — {ins.get('max_drawdown', '—')}.", 13, MUTED)

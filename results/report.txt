@@ -1,5 +1,5 @@
 CRYPTOANALYTICS — ИТОГОВЫЙ ОТЧЁТ
-Дата формирования: 2026-12-07 22:10:40 UTC
+Дата формирования: 2026-12-07 22:31:38 UTC
 Источник данных: Binance (публичный /api/v3/klines, без API-ключа)
 Период: 2026-09-08 — 2026-12-06
 
@@ -41,6 +41,9 @@ results/charts/period_return.png   — доходность за период
 results/charts/volatility.png      — волатильность дневной доходности
 results/charts/trading_volume.png  — динамика оборота в USDT
 results/charts/max_drawdown.png    — максимальная просадка
+results/charts/risk_return.png     — риск/доходность (волатильность vs доходность)
+results/charts/drawdown_curve.png  — кривая просадки во времени
+Расширенная галерея: results/chart_gallery/index.html
 
 6. ИИ-АНАЛИЗ
 

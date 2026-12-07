@@ -228,6 +228,8 @@ def run_charts():
         "volatility.png": "волатильность",
         "trading_volume.png": "оборот в USDT",
         "max_drawdown.png": "максимальная просадка",
+        "risk_return.png": "риск/доходность",
+        "drawdown_curve.png": "кривая просадки",
     }
     for p in paths:
         ui.message(f"  {p.name} — {names.get(p.name, '')}")
@@ -383,7 +385,7 @@ MENU = [
     ("2", "Просмотреть данные", show_table),
     ("3", "Сравнить криптовалюты", compare_coins),
     ("4", "Аналитика (сводка + таблица)", run_analysis),
-    ("5", "Построить графики (5)", run_charts),
+    ("5", "Построить графики (7)", run_charts),
     ("6", "AI-анализ (2 этапа)", run_ai),
     ("7", "Сравнить AI-провайдеры (4)", run_providers),
     ("8", "Сформировать отчёт", run_report),

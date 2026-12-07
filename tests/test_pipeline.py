@@ -60,7 +60,7 @@ def test_full_pipeline_charts_and_report(tmp_path):
     vd = calculate_volume_dynamics(processed)
 
     charts = create_all_charts(processed, tmp_path / "charts")
-    assert len(charts) == 5
+    assert len(charts) == 7  # TOP-7 основных графиков
 
     report_path = save_report(summary, dd, vd, tmp_path, meta={"period": "тест"})
     assert report_path.exists()

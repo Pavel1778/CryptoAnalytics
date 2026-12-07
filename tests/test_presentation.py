@@ -19,7 +19,7 @@ def test_presentation_builds_6_slides_with_charts(tmp_path, monkeypatch):
     prs = Presentation(str(path))
     assert 5 <= len(prs.slides) <= 7  # требование ТЗ: 5–7 слайдов
     total_pics = sum(1 for s in prs.slides for sh in s.shapes if sh.shape_type == 13)
-    assert total_pics == 5  # пять реальных графиков
+    assert total_pics == 6  # 6 графиков встроено в слайды
 
 
 def test_presentation_no_shape_overflow(tmp_path, monkeypatch):

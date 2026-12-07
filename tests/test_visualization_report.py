@@ -9,7 +9,8 @@ from modules import visualization
 from modules.report import save_report
 
 EXPECTED_CHARTS = ["price_dynamics.png", "period_return.png", "volatility.png",
-                   "trading_volume.png", "max_drawdown.png"]
+                   "trading_volume.png", "max_drawdown.png",
+                   "risk_return.png", "drawdown_curve.png"]
 
 
 def _sample():
@@ -24,9 +25,9 @@ def _sample():
     return process_data(pd.DataFrame(rows))
 
 
-def test_create_all_charts_exactly_five(tmp_path):
+def test_create_all_charts_seven(tmp_path):
     paths = visualization.create_all_charts(_sample(), tmp_path / "charts")
-    assert [p.name for p in paths] == EXPECTED_CHARTS
+    assert [p.name for p in paths] == EXPECTED_CHARTS  # TOP-7
     for p in paths:
         assert p.exists() and p.stat().st_size > 0
     # Устаревшие графики не создаются
@@ -44,7 +45,9 @@ def test_charts_have_title_and_axis_labels(tmp_path):
 
     def fake_save(fig, path):
         ax = fig.axes[0]
-        captured[path.name] = (ax.get_title(), ax.get_xlabel(), ax.get_ylabel())
+        suptitle = fig._suptitle.get_text() if fig._suptitle else ""
+        captured[path.name] = (suptitle or ax.get_title(),
+                               ax.get_xlabel(), ax.get_ylabel())
         plt.close(fig)
         return path
 
