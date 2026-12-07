@@ -47,6 +47,10 @@ CryptoAnalytics/
 │   ├── ai_providers.py     # 4 адаптера: OpenRouter, Groq, GigaChat, Gemini
 │   ├── ai_analysis.py      # двухэтапный анализ + сравнение провайдеров
 │   └── report.py           # TXT / CSV / JSON отчёты
+├── certs/
+│   └── russian_trusted_ca.pem   # CA Сбера для TLS GigaChat
+├── tools/
+│   └── render_pptx.py           # рендер слайдов в PNG (проверка вёрстки)
 ├── data/
 │   ├── raw_data.csv        # исходные данные до обработки
 │   └── processed_data.csv  # очищенные данные с показателями
@@ -187,7 +191,7 @@ python main.py
 | Groq | `openai/gpt-oss-20b` | нужен `GROQ_API_KEY` | ✅ работает | быстрый, точный (3/3) |
 | Google Gemini | `gemini-3.5-flash-lite` | нужен `GEMINI_API_KEY` | ✅ работает | точный (3/3) |
 | OpenRouter | `meta-llama/llama-3.1-8b-instruct` | нужен `OPENROUTER_API_KEY` | ⚠️ зависит от модели/лимитов | бесплатные модели ограничены по суткам |
-| GigaChat | `GigaChat` | нужен `GIGACHAT_AUTH_KEY` | ⚠️ зависит от ключа | при неверном ключе — ошибка AUTH |
+| GigaChat | `GigaChat` | нужен `GIGACHAT_AUTH_KEY` | ✅ работает (TLS через встроенный CA) | при неверном ключе — понятная ошибка AUTH |
 
 ## 10. Расположение результатов
 

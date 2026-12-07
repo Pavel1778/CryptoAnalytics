@@ -1,0 +1,124 @@
+{
+  "created_at": "2026-12-07T22:09:11.108565+00:00",
+  "architecture": "two-stage",
+  "stage1_provider": "groq",
+  "stage2_provider": "gemini",
+  "stages": {
+    "stage1": {
+      "role": "analysis",
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "system_prompt": "Ты — аналитик данных криптовалютного рынка.\nТебе передают ТОЛЬКО рассчитанные программой показатели (доходность за период,\nсредняя дневная доходность, волатильность, максимальная просадка, средние и\nминимальные/максимальные цены, оборот торгов в USDT).\nСТРОГО ЗАПРЕЩЕНО придумывать числа, цены, объёмы, события или факты.\nИспользуй исключительно числа из переданных данных. Если показателя нет — скажи об этом.\nНе давай финансовых рекомендаций и не обещай доходность.\n\nВерни ТОЛЬКО корректный JSON без Markdown-обрамления с полями:\n{\n  \"summary\": \"краткий аналитический вывод\",\n  \"strongest_asset\": \"тикер или null\",\n  \"weakest_asset\": \"тикер или null\",\n  \"highest_volatility_asset\": \"тикер или null\",\n  \"risks\": [\"риск 1\", \"...\"],\n  \"confidence\": \"низкая | средняя | высокая\"\n}",
+      "prompt": "Проанализируй рассчитанные показатели. Опирайся только на эти числа. Сравни активы, отметь ограничения выборки.\n\nДАННЫЕ:\n{\n  \"summary\": [\n    {\n      \"coin\": \"BNB\",\n      \"coin_name\": \"BNB\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 752.02,\n      \"latest_price_usd\": 458.57,\n      \"change_period_pct\": -39.02157,\n      \"average_daily_return_pct\": -0.5074,\n      \"volatility_pct\": 2.99592,\n      \"max_price_usd\": 799.41,\n      \"min_price_usd\": 425.13,\n      \"average_price_usd\": 687.41689,\n      \"max_drawdown_pct\": -46.81953,\n      \"average_quote_volume_usd\": 97226425.12447,\n      \"latest_quote_volume_usd\": 98994351.27286,\n      \"quote_volume_change_pct\": 8.96877\n    },\n    {\n      \"coin\": \"SOL\",\n      \"coin_name\": \"Solana\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 103.37,\n      \"latest_price_usd\": 61.2,\n      \"change_period_pct\": -40.7952,\n      \"average_daily_return_pct\": -0.52454,\n      \"volatility_pct\": 3.51345,\n      \"max_price_usd\": 122.15,\n      \"min_price_usd\": 56.63,\n      \"average_price_usd\": 95.68844,\n      \"max_drawdown_pct\": -53.63897,\n      \"average_quote_volume_usd\": 236153883.1682,\n      \"latest_quote_volume_usd\": 350156091.86819,\n      \"quote_volume_change_pct\": -12.82161\n    },\n    {\n      \"coin\": \"BTC\",\n      \"coin_name\": \"Bitcoin\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 78455.8,\n      \"latest_price_usd\": 46428.74,\n      \"change_period_pct\": -40.82179,\n      \"average_daily_return_pct\": -0.54592,\n      \"volatility_pct\": 2.8606,\n      \"max_price_usd\": 86620.0,\n      \"min_price_usd\": 43078.71,\n      \"average_price_usd\": 74885.32833,\n      \"max_drawdown_pct\": -50.26702,\n      \"average_quote_volume_usd\": 1463245586.54086,\n      \"latest_quote_volume_usd\": 2028529789.70485,\n      \"quote_volume_change_pct\": 30.7054\n    },\n    {\n      \"coin\": \"ETH\",\n      \"coin_name\": \"Ethereum\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 2485.06,\n      \"latest_price_usd\": 1431.96,\n      \"change_period_pct\": -42.37725,\n      \"average_daily_return_pct\": -0.57123,\n      \"volatility_pct\": 3.02486,\n      \"max_price_usd\": 2776.19,\n      \"min_price_usd\": 1329.78,\n      \"average_price_usd\": 2251.228,\n      \"max_drawdown_pct\": -52.10054,\n      \"average_quote_volume_usd\": 699275094.1316,\n      \"latest_quote_volume_usd\": 927933060.30539,\n      \"quote_volume_change_pct\": -6.22268\n    },\n    {\n      \"coin\": \"XRP\",\n      \"coin_name\": \"XRP\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 1.4171,\n      \"latest_price_usd\": 0.7698,\n      \"change_period_pct\": -45.67779,\n      \"average_daily_return_pct\": -0.6223,\n      \"volatility_pct\": 3.46837,\n      \"max_price_usd\": 1.5727,\n      \"min_price_usd\": 0.7356,\n      \"average_price_usd\": 1.23548,\n      \"max_drawdown_pct\": -53.22693,\n      \"average_quote_volume_usd\": 165437721.66699,\n      \"latest_quote_volume_usd\": 153910301.60985,\n      \"quote_volume_change_pct\": -39.63549\n    }\n  ],\n  \"max_drawdown\": [\n    {\n      \"coin\": \"SOL\",\n      \"max_drawdown_pct\": -53.63897\n    },\n    {\n      \"coin\": \"XRP\",\n      \"max_drawdown_pct\": -53.22693\n    },\n    {\n      \"coin\": \"ETH\",\n      \"max_drawdown_pct\": -52.10054\n    },\n    {\n      \"coin\": \"BTC\",\n      \"max_drawdown_pct\": -50.26702\n    },\n    {\n      \"coin\": \"BNB\",\n      \"max_drawdown_pct\": -46.81953\n    }\n  ],\n  \"volume_dynamics_usdt\": [\n    {\n      \"coin\": \"BNB\",\n      \"first_half_avg_usd\": 93053546.20151,\n      \"second_half_avg_usd\": 101399304.04743,\n      \"trend_pct\": 8.96877\n    },\n    {\n      \"coin\": \"BTC\",\n      \"first_half_avg_usd\": 1268497029.90472,\n      \"second_half_avg_usd\": 1657994143.177,\n      \"trend_pct\": 30.7054\n    },\n    {\n      \"coin\": \"ETH\",\n      \"first_half_avg_usd\": 721730602.15376,\n      \"second_half_avg_usd\": 676819586.10944,\n      \"trend_pct\": -6.22268\n    },\n    {\n      \"coin\": \"SOL\",\n      \"first_half_avg_usd\": 252330283.47856,\n      \"second_half_avg_usd\": 219977482.85784,\n      \"trend_pct\": -12.82161\n    },\n    {\n      \"coin\": \"XRP\",\n      \"first_half_avg_usd\": 206327104.59282,\n      \"second_half_avg_usd\": 124548338.74116,\n      \"trend_pct\": -39.63549\n    }\n  ]\n}",
+      "status": "ok",
+      "latency_s": 1.09,
+      "raw_text": "{\"summary\":\"During the 90‑day period from 2026‑09‑08 to 2026‑12‑06 all five assets declined, with BNB showing the smallest loss (‑39.02 %) and XRP the largest (‑45.68 %). The largest drawdown was 53.64 % for SOL. Volatility ranged from 2.86 % (BTC) to 3.51 % (SOL). Trading volume fell for SOL, ETH and XRP, while BTC and BNB saw increases.\",\"strongest_asset\":\"BNB\",\"weakest_asset\":\"XRP\",\"highest_volatility_asset\":\"SOL\",\"risks\":[\"Significant negative returns across all assets\",\"High maximum drawdowns up to 53.64 %\",\"High daily volatility up to 3.51 %\",\"Declining trading volume for several assets (SOL, ETH, XRP)\",\"Limited sample period of 90 days may not capture longer‑term trends\"],\"confidence\":\"средняя\"}",
+      "answer": {
+        "summary": "During the 90‑day period from 2026‑09‑08 to 2026‑12‑06 all five assets declined, with BNB showing the smallest loss (‑39.02 %) and XRP the largest (‑45.68 %). The largest drawdown was 53.64 % for SOL. Volatility ranged from 2.86 % (BTC) to 3.51 % (SOL). Trading volume fell for SOL, ETH and XRP, while BTC and BNB saw increases.",
+        "strongest_asset": "BNB",
+        "weakest_asset": "XRP",
+        "highest_volatility_asset": "SOL",
+        "risks": [
+          "Significant negative returns across all assets",
+          "High maximum drawdowns up to 53.64 %",
+          "High daily volatility up to 3.51 %",
+          "Declining trading volume for several assets (SOL, ETH, XRP)",
+          "Limited sample period of 90 days may not capture longer‑term trends"
+        ],
+        "confidence": "средняя"
+      },
+      "error": null
+    },
+    "stage2": {
+      "role": "review",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "system_prompt": "Ты — независимый ревьюер аналитических выводов.\nТебе передают рассчитанные программой показатели и выводы другой модели.\nПроверь, согласуются ли эти выводы с фактическими числами. Не придумывай числа.\nВерни ТОЛЬКО корректный JSON без Markdown-обрамления с полями:\n{\n  \"verdict\": \"подтверждаю | частично | не подтверждаю\",\n  \"strongest_asset_agree\": true/false/null,\n  \"weakest_asset_agree\": true/false/null,\n  \"volatility_agree\": true/false/null,\n  \"comment\": \"краткое обоснование\",\n  \"confidence\": \"низкая | средняя | высокая\"\n}",
+      "prompt": "Ниже — рассчитанные программой показатели и выводы другой модели. Проверь их соответствие фактическим числам.\n\nПОКАЗАТЕЛИ:\n{\n  \"summary\": [\n    {\n      \"coin\": \"BNB\",\n      \"coin_name\": \"BNB\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 752.02,\n      \"latest_price_usd\": 458.57,\n      \"change_period_pct\": -39.02157,\n      \"average_daily_return_pct\": -0.5074,\n      \"volatility_pct\": 2.99592,\n      \"max_price_usd\": 799.41,\n      \"min_price_usd\": 425.13,\n      \"average_price_usd\": 687.41689,\n      \"max_drawdown_pct\": -46.81953,\n      \"average_quote_volume_usd\": 97226425.12447,\n      \"latest_quote_volume_usd\": 98994351.27286,\n      \"quote_volume_change_pct\": 8.96877\n    },\n    {\n      \"coin\": \"SOL\",\n      \"coin_name\": \"Solana\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 103.37,\n      \"latest_price_usd\": 61.2,\n      \"change_period_pct\": -40.7952,\n      \"average_daily_return_pct\": -0.52454,\n      \"volatility_pct\": 3.51345,\n      \"max_price_usd\": 122.15,\n      \"min_price_usd\": 56.63,\n      \"average_price_usd\": 95.68844,\n      \"max_drawdown_pct\": -53.63897,\n      \"average_quote_volume_usd\": 236153883.1682,\n      \"latest_quote_volume_usd\": 350156091.86819,\n      \"quote_volume_change_pct\": -12.82161\n    },\n    {\n      \"coin\": \"BTC\",\n      \"coin_name\": \"Bitcoin\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 78455.8,\n      \"latest_price_usd\": 46428.74,\n      \"change_period_pct\": -40.82179,\n      \"average_daily_return_pct\": -0.54592,\n      \"volatility_pct\": 2.8606,\n      \"max_price_usd\": 86620.0,\n      \"min_price_usd\": 43078.71,\n      \"average_price_usd\": 74885.32833,\n      \"max_drawdown_pct\": -50.26702,\n      \"average_quote_volume_usd\": 1463245586.54086,\n      \"latest_quote_volume_usd\": 2028529789.70485,\n      \"quote_volume_change_pct\": 30.7054\n    },\n    {\n      \"coin\": \"ETH\",\n      \"coin_name\": \"Ethereum\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 2485.06,\n      \"latest_price_usd\": 1431.96,\n      \"change_period_pct\": -42.37725,\n      \"average_daily_return_pct\": -0.57123,\n      \"volatility_pct\": 3.02486,\n      \"max_price_usd\": 2776.19,\n      \"min_price_usd\": 1329.78,\n      \"average_price_usd\": 2251.228,\n      \"max_drawdown_pct\": -52.10054,\n      \"average_quote_volume_usd\": 699275094.1316,\n      \"latest_quote_volume_usd\": 927933060.30539,\n      \"quote_volume_change_pct\": -6.22268\n    },\n    {\n      \"coin\": \"XRP\",\n      \"coin_name\": \"XRP\",\n      \"records\": 90,\n      \"start_date\": \"2026-09-08\",\n      \"end_date\": \"2026-12-06\",\n      \"start_price_usd\": 1.4171,\n      \"latest_price_usd\": 0.7698,\n      \"change_period_pct\": -45.67779,\n      \"average_daily_return_pct\": -0.6223,\n      \"volatility_pct\": 3.46837,\n      \"max_price_usd\": 1.5727,\n      \"min_price_usd\": 0.7356,\n      \"average_price_usd\": 1.23548,\n      \"max_drawdown_pct\": -53.22693,\n      \"average_quote_volume_usd\": 165437721.66699,\n      \"latest_quote_volume_usd\": 153910301.60985,\n      \"quote_volume_change_pct\": -39.63549\n    }\n  ],\n  \"max_drawdown\": [\n    {\n      \"coin\": \"SOL\",\n      \"max_drawdown_pct\": -53.63897\n    },\n    {\n      \"coin\": \"XRP\",\n      \"max_drawdown_pct\": -53.22693\n    },\n    {\n      \"coin\": \"ETH\",\n      \"max_drawdown_pct\": -52.10054\n    },\n    {\n      \"coin\": \"BTC\",\n      \"max_drawdown_pct\": -50.26702\n    },\n    {\n      \"coin\": \"BNB\",\n      \"max_drawdown_pct\": -46.81953\n    }\n  ],\n  \"volume_dynamics_usdt\": [\n    {\n      \"coin\": \"BNB\",\n      \"first_half_avg_usd\": 93053546.20151,\n      \"second_half_avg_usd\": 101399304.04743,\n      \"trend_pct\": 8.96877\n    },\n    {\n      \"coin\": \"BTC\",\n      \"first_half_avg_usd\": 1268497029.90472,\n      \"second_half_avg_usd\": 1657994143.177,\n      \"trend_pct\": 30.7054\n    },\n    {\n      \"coin\": \"ETH\",\n      \"first_half_avg_usd\": 721730602.15376,\n      \"second_half_avg_usd\": 676819586.10944,\n      \"trend_pct\": -6.22268\n    },\n    {\n      \"coin\": \"SOL\",\n      \"first_half_avg_usd\": 252330283.47856,\n      \"second_half_avg_usd\": 219977482.85784,\n      \"trend_pct\": -12.82161\n    },\n    {\n      \"coin\": \"XRP\",\n      \"first_half_avg_usd\": 206327104.59282,\n      \"second_half_avg_usd\": 124548338.74116,\n      \"trend_pct\": -39.63549\n    }\n  ]\n}\n\nВЫВОДЫ ДРУГОЙ МОДЕЛИ:\n{\"summary\":\"During the 90‑day period from 2026‑09‑08 to 2026‑12‑06 all five assets declined, with BNB showing the smallest loss (‑39.02 %) and XRP the largest (‑45.68 %). The largest drawdown was 53.64 % for SOL. Volatility ranged from 2.86 % (BTC) to 3.51 % (SOL). Trading volume fell for SOL, ETH and XRP, while BTC and BNB saw increases.\",\"strongest_asset\":\"BNB\",\"weakest_asset\":\"XRP\",\"highest_volatility_asset\":\"SOL\",\"risks\":[\"Significant negative returns across all assets\",\"High maximum drawdowns up to 53.64 %\",\"High daily volatility up to 3.51 %\",\"Declining trading volume for several assets (SOL, ETH, XRP)\",\"Limited sample period of 90 days may not capture longer‑term trends\"],\"confidence\":\"средняя\"}",
+      "status": "ok",
+      "latency_s": 5.68,
+      "raw_text": "{\n  \"verdict\": \"подтверждаю\",\n  \"strongest_asset_agree\": true,\n  \"weakest_asset_agree\": true,\n  \"volatility_agree\": true,\n  \"comment\": \"Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.\",\n  \"confidence\": \"высокая\"\n}",
+      "answer": {
+        "verdict": "подтверждаю",
+        "strongest_asset_agree": true,
+        "weakest_asset_agree": true,
+        "volatility_agree": true,
+        "comment": "Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.",
+        "confidence": "высокая"
+      },
+      "error": null
+    }
+  },
+  "validation": [
+    {
+      "field": "strongest_asset",
+      "model_value": "BNB",
+      "computed_value": "BNB",
+      "status": "СОВПАДАЕТ"
+    },
+    {
+      "field": "weakest_asset",
+      "model_value": "XRP",
+      "computed_value": "XRP",
+      "status": "СОВПАДАЕТ"
+    },
+    {
+      "field": "highest_volatility_asset",
+      "model_value": "SOL",
+      "computed_value": "SOL",
+      "status": "СОВПАДАЕТ"
+    }
+  ],
+  "stage2_verdict": {
+    "verdict": "подтверждаю",
+    "strongest_asset_agree": true,
+    "weakest_asset_agree": true,
+    "volatility_agree": true,
+    "comment": "Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.",
+    "confidence": "высокая"
+  },
+  "meta": {},
+  "provider": "groq+gemini",
+  "configured_models": [
+    "openai/gpt-oss-20b",
+    "gemini-3.5-flash-lite"
+  ],
+  "models": {
+    "groq · openai/gpt-oss-20b (analysis)": {
+      "summary": "During the 90‑day period from 2026‑09‑08 to 2026‑12‑06 all five assets declined, with BNB showing the smallest loss (‑39.02 %) and XRP the largest (‑45.68 %). The largest drawdown was 53.64 % for SOL. Volatility ranged from 2.86 % (BTC) to 3.51 % (SOL). Trading volume fell for SOL, ETH and XRP, while BTC and BNB saw increases.",
+      "strongest_asset": "BNB",
+      "weakest_asset": "XRP",
+      "highest_volatility_asset": "SOL",
+      "risks": [
+        "Significant negative returns across all assets",
+        "High maximum drawdowns up to 53.64 %",
+        "High daily volatility up to 3.51 %",
+        "Declining trading volume for several assets (SOL, ETH, XRP)",
+        "Limited sample period of 90 days may not capture longer‑term trends"
+      ],
+      "confidence": "средняя"
+    },
+    "gemini · gemini-3.5-flash-lite (review)": {
+      "verdict": "подтверждаю",
+      "strongest_asset_agree": true,
+      "weakest_asset_agree": true,
+      "volatility_agree": true,
+      "comment": "Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.",
+      "confidence": "высокая"
+    }
+  },
+  "comparison": {
+    "available_models": [
+      "groq · openai/gpt-oss-20b (analysis)",
+      "gemini · gemini-3.5-flash-lite (review)"
+    ],
+    "agreements": {
+      "strongest_asset": "СОВПАДАЕТ",
+      "weakest_asset": "СОВПАДАЕТ",
+      "highest_volatility_asset": "СОВПАДАЕТ"
+    },
+    "stage2_verdict": "подтверждаю",
+    "stage2_comment": "Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно."
+  },
+  "errors": {}
+}

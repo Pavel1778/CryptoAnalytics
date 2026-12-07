@@ -38,8 +38,12 @@ GIGACHAT_AUTH_URL = os.getenv("GIGACHAT_AUTH_URL", "https://ngw.devices.sberbank
 GIGACHAT_BASE_URL = os.getenv("GIGACHAT_BASE_URL", "https://gigachat.devices.sberbank.ru/api/v1").rstrip("/")
 GIGACHAT_AUTH_KEY = os.getenv("GIGACHAT_AUTH_KEY", "").strip()
 GIGACHAT_SCOPE = os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS").strip()
-# Путь к CA-сертификату Сбера (если системный не доверяет). TLS НЕ отключается.
-GIGACHAT_CA_BUNDLE = os.getenv("GIGACHAT_CA_BUNDLE", "").strip()
+# Путь к CA-сертификату для GigaChat. TLS НЕ отключается: проверка всегда включена.
+# По умолчанию — встроенный бандл «Русский доверенный корневой/промежуточный CA»
+# (certs/russian_trusted_ca.pem). Можно переопределить через GIGACHAT_CA_BUNDLE.
+_DEFAULT_CA = BASE_DIR / "certs" / "russian_trusted_ca.pem"
+GIGACHAT_CA_BUNDLE = os.getenv("GIGACHAT_CA_BUNDLE", "").strip() or (
+    str(_DEFAULT_CA) if _DEFAULT_CA.exists() else "")
 GIGACHAT_MODEL = os.getenv("GIGACHAT_MODEL", "GigaChat").strip()
 
 # Google Gemini
