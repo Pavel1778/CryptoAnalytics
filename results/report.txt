@@ -1,75 +1,61 @@
-CRYPTOANALYTICS — ИТОГОВЫЙ ОТЧЁТ
-Дата формирования: 2026-12-07 22:31:38 UTC
-Источник данных: Binance (публичный /api/v3/klines, без API-ключа)
-Период: 2026-09-08 — 2026-12-06
+ОТЧЁТ: СРАВНИТЕЛЬНЫЙ АНАЛИЗ КРИПТОВАЛЮТ
+Дата формирования: 2026-12-08 09:38:54 UTC
+Источники данных: Binance (основной) и Bitstamp (сверка), публичные API без ключа.
+Период: 2026-10-09 — 2026-12-08
 
-1. СРАВНИТЕЛЬНАЯ СТАТИСТИКА
-coin  start_price_usd  latest_price_usd  change_period_pct  average_daily_return_pct  volatility_pct  max_drawdown_pct
- BNB         752.0200          458.5700           -39.0216                   -0.5074          2.9959          -46.8195
- SOL         103.3700           61.2000           -40.7952                   -0.5245          3.5135          -53.6390
- BTC      78,455.8000       46,428.7400           -40.8218                   -0.5459          2.8606          -50.2670
- ETH       2,485.0600        1,431.9600           -42.3772                   -0.5712          3.0249          -52.1005
- XRP           1.4171            0.7698           -45.6778                   -0.6223          3.4684          -53.2269
+1. СРАВНИТЕЛЬНАЯ СТАТИСТИКА (по источникам и активам)
+  source coin  start_price_usd  latest_price_usd  change_period_pct  average_daily_return_pct  volatility_pct  max_drawdown_pct
+ binance  BTC      82,635.5500       47,428.0600           -42.6057                   -0.8854          3.1619          -48.7728
+bitstamp  BTC      82,922.7800       47,880.9100           -42.2584                   -0.8746          3.1833          -48.7939
+ binance  ETH       2,487.7000        1,442.9600           -41.9962                   -0.8641          3.2914          -47.5833
+bitstamp  ETH       2,503.7900        1,453.2300           -41.9588                   -0.8626          3.3052          -47.6114
+ binance  SOL         109.1300           59.1500           -45.7986                   -0.9685          3.5278          -49.1423
+bitstamp  SOL         109.9720           60.3180           -45.1515                   -0.9480          3.5462          -49.1548
 
-2. ЦЕНЫ И ОБОРОТ ТОРГОВ (USDT)
-coin  min_price_usd  average_price_usd  max_price_usd  average_quote_volume_usd  latest_quote_volume_usd  quote_volume_change_pct
- BNB       425.1300           687.4169       799.4100           97,226,425.1245          98,994,351.2729                   8.9688
- SOL        56.6300            95.6884       122.1500          236,153,883.1682         350,156,091.8682                 -12.8216
- BTC    43,078.7100        74,885.3283    86,620.0000        1,463,245,586.5409       2,028,529,789.7049                  30.7054
- ETH     1,329.7800         2,251.2280     2,776.1900          699,275,094.1316         927,933,060.3054                  -6.2227
- XRP         0.7356             1.2355         1.5727          165,437,721.6670         153,910,301.6098                 -39.6355
+2. ЦЕНЫ И ОБОРОТ (USD)
+  source coin  min_price_usd  average_price_usd  max_price_usd  average_quote_volume_usd  latest_quote_volume_usd  quote_volume_change_pct
+ binance  BTC    43,078.7100        70,835.9702    84,093.4200        1,543,103,012.8585       2,260,444,858.9761                  74.3629
+bitstamp  BTC    43,025.0400        70,164.3727    84,023.2400          122,983,400.0959          33,481,296.7065                  10.4118
+ binance  ETH     1,329.7800         2,053.2585     2,536.9400          663,002,512.5082         840,371,008.5997                  39.8115
+bitstamp  ETH     1,327.5900         2,033.3880     2,534.1200           26,862,691.0155           8,336,867.2895                  25.7594
+ binance  SOL        56.6300            86.5403       111.3500          215,355,415.6274         291,946,924.8397                  35.4745
+bitstamp  SOL        56.5500            85.6137       111.2200           14,659,595.3945           8,829,565.4456                  20.8702
 
 3. МАКСИМАЛЬНЫЕ ПРОСАДКИ
-coin  max_drawdown_pct
- SOL          -53.6390
- XRP          -53.2269
- ETH          -52.1005
- BTC          -50.2670
- BNB          -46.8195
+  source coin  max_drawdown_pct
+ binance  BTC          -48.7728
+bitstamp  BTC          -48.7939
+ binance  ETH          -47.5833
+bitstamp  ETH          -47.6114
+ binance  SOL          -49.1423
+bitstamp  SOL          -49.1548
 
-4. ДИНАМИКА ОБОРОТА ТОРГОВ (USDT)
-coin  first_half_avg_usd  second_half_avg_usd  trend_pct
- BNB     93,053,546.2015     101,399,304.0474     8.9688
- BTC  1,268,497,029.9047   1,657,994,143.1770    30.7054
- ETH    721,730,602.1538     676,819,586.1094    -6.2227
- SOL    252,330,283.4786     219,977,482.8578   -12.8216
- XRP    206,327,104.5928     124,548,338.7412   -39.6355
+4. ДИНАМИКА ОБОРОТА (USD)
+  source coin  first_half_avg_usd  second_half_avg_usd  trend_pct
+ binance  BTC  1,124,862,692.8388   1,961,343,332.8781    74.3629
+ binance  ETH    552,936,306.1519     773,068,718.8646    39.8115
+ binance  SOL    182,911,904.5757     247,798,926.6791    35.4745
+bitstamp  BTC    116,897,804.4955     129,068,995.6963    10.4118
+bitstamp  ETH     23,797,630.2466      29,927,751.7844    25.7594
+bitstamp  SOL     13,274,399.2758      16,044,791.5133    20.8702
 
-5. ГРАФИКИ
-results/charts/price_dynamics.png  — динамика цен (нормализация к 100)
-results/charts/period_return.png   — доходность за период
-results/charts/volatility.png      — волатильность дневной доходности
-results/charts/trading_volume.png  — динамика оборота в USDT
-results/charts/max_drawdown.png    — максимальная просадка
-results/charts/risk_return.png     — риск/доходность (волатильность vs доходность)
-results/charts/drawdown_curve.png  — кривая просадки во времени
-Расширенная галерея: results/chart_gallery/index.html
+5. СВЕРКА ИСТОЧНИКОВ (расхождение цен закрытия по общим датам)
+coin  common_days  avg_diff_pct  max_diff_pct
+ BTC           59        0.1325        0.2561
+ ETH           59        0.1309        0.2384
+ SOL           59        0.1325        0.2600
 
-6. ИИ-АНАЛИЗ
-
-ЭТАП 1 — АНАЛИЗ: groq · openai/gpt-oss-20b [ok]
-  summary: During the 90‑day period from 2026‑09‑08 to 2026‑12‑06 all five assets declined, with BNB showing the smallest loss (‑39.02 %) and XRP the largest (‑45.68 %). The largest drawdown was 53.64 % for SOL. Volatility ranged from 2.86 % (BTC) to 3.51 % (SOL). Trading volume fell for SOL, ETH and XRP, while BTC and BNB saw increases.
-  strongest_asset: BNB
-  weakest_asset: XRP
-  highest_volatility_asset: SOL
-  confidence: средняя
-
-ЭТАП 2 — ПРОВЕРКА: gemini · gemini-3.5-flash-lite [ok]
-  verdict: подтверждаю
-  comment: Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.
-  confidence: высокая
-
-Сверка ответа этапа 1 с расчётами программы:
-  strongest_asset: СОВПАДАЕТ (модель=BNB, расчёт=BNB)
-  weakest_asset: СОВПАДАЕТ (модель=XRP, расчёт=XRP)
-  highest_volatility_asset: СОВПАДАЕТ (модель=SOL, расчёт=SOL)
-
-Вердикт этапа 2: подтверждаю — Все выводы модели полностью соответствуют расчетам: BNB показал наименьшее падение (-39.02%), XRP — наибольшее (-45.68%), максимальная просадка у SOL (-53.64%), а волатильность лежит в диапазоне от 2.86% (BTC) до 3.51% (SOL). Динамика объемов также интерпретирована верно.
-
-Полная история ИИ: results/ai_history/ai_analysis_20261207_220911.json
+6. ГРАФИКИ (results/charts/)
+price_dynamics.png    — динамика цен (нормализация к 100)
+period_return.png     — доходность за период
+volatility.png        — волатильность дневной доходности
+trading_volume.png    — динамика торгового оборота (USD)
+max_drawdown.png      — максимальная просадка
+risk_return.png       — риск/доходность
+drawdown_curve.png    — кривая просадки
+source_comparison.png — расхождение цен между источниками
 
 7. ОГРАНИЧЕНИЯ
 Показатели описывают только выбранный исторический период.
-Binance — единственный источник рыночных данных (публичные endpoints без ключа).
 Волатильность — стандартное отклонение дневной доходности (ddof=1).
 Результаты не являются финансовой рекомендацией или прогнозом.

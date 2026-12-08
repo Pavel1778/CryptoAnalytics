@@ -16,8 +16,8 @@ try:
 except Exception:  # pragma: no cover - fallback
     _RICH = False
 
-APP_TITLE = "CRYPTOANALYTICS 2.0"
-APP_SUBTITLE = "Аналитика и сравнение криптовалют"
+APP_TITLE = "Сравнительный анализ криптовалют"
+APP_SUBTITLE = "Консольный скрипт · исторические дневные данные"
 
 _console = None
 
