@@ -216,7 +216,7 @@ def run_charts():
     df = load_processed_data()
     if df is None:
         return
-    with ui.spinner("Построение пяти графиков..."):
+    with ui.spinner("Построение семи графиков..."):
         paths = create_all_charts(df, CHARTS_DIR)
     if not paths:
         ui.warn("Недостаточно данных для построения графиков.")
