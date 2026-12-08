@@ -292,7 +292,8 @@ def update_dataset(coins=None, days=None, path=None):
     from modules.processing import clean_data
     new_clean, stats = clean_data(raw_all)
     # Объединяем с прежним датасетом и повторно нормализуем (убираем пересечения дат).
-    combined = pd.concat([previous, new_clean], ignore_index=True) if not previous.empty else new_clean
+    parts = [frame for frame in (previous, new_clean) if not frame.empty]
+    combined = pd.concat(parts, ignore_index=True) if len(parts) > 1 else (parts[0] if parts else new_clean)
     combined_clean, _ = clean_data(combined)
 
     result = {

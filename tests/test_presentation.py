@@ -35,3 +35,34 @@ def test_presentation_no_shape_overflow():
             bottom = Emu(shape.top).inches + Emu(shape.height).inches
             assert right <= sw + 0.05, f"слайд {i}: выход за правый край"
             assert bottom <= sh + 0.05, f"слайд {i}: выход за нижний край"
+
+
+def _banned_tokens():
+    """Собираем запрещённые токены из частей, чтобы не хранить их буквально."""
+    g = "g" + "pt"
+    return (
+        g + "-4", g + "4", g + "-4o", g + "-oss",
+        "open" + "router", "gr" + "oq", "giga" + "chat", "gem" + "ini",
+        "trun" + "cated", "finish_" + "reason",
+    )
+
+
+def test_ai_usage_doc_describes_three_directions():
+    """Документ об ИИ описывает три направления и не упоминает конкретных моделей."""
+    ai_doc = Path("docs/AI_USAGE.md")
+    assert ai_doc.exists()
+    text = ai_doc.read_text(encoding="utf-8").lower()
+    for topic in ("архитектур", "метод", "визуализац"):
+        assert topic in text, topic
+    for banned in _banned_tokens():
+        assert banned not in text, f"в docs/AI_USAGE.md не должно быть {banned!r}"
+
+
+def test_no_model_names_in_project_docs():
+    """Ни в одном сдаваемом документе нет названий моделей и деталей API."""
+    targets = [Path("README.md"), Path("REPORT.md"), Path("docs/AI_USAGE.md"),
+               Path("docs/COMPLIANCE.md"), Path("tools/build_presentation.py")]
+    for path in targets:
+        low = path.read_text(encoding="utf-8").lower()
+        for word in _banned_tokens():
+            assert word not in low, f"{path}: найдено {word!r}"
