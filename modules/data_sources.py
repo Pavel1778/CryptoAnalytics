@@ -11,6 +11,7 @@ from config import (
     BINANCE_URL, BITSTAMP_URL, DATASET_FILE,
     RAW_BINANCE_FILE, RAW_BITSTAMP_FILE
 )
+from modules.processing import clean_data
 
 
 COLUMNS = [
@@ -130,6 +131,7 @@ def update_dataset():
         raise RuntimeError("Не удалось получить данные ни из одного источника.")
 
     new_data = normalize_frame(pd.concat(frames, ignore_index=True))
+    new_data, _ = clean_data(new_data, verbose=False)
     new_data["_priority"] = 1
 
     if binance_data:
@@ -140,6 +142,7 @@ def update_dataset():
 
     if DATASET_FILE.exists():
         old_data = normalize_frame(pd.read_csv(DATASET_FILE))
+        old_data, _ = clean_data(old_data, verbose=False)
         old_data["_priority"] = 0
         new_data = pd.concat([old_data, new_data], ignore_index=True)
 
