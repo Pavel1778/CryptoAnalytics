@@ -55,6 +55,25 @@ def _get_with_retries(url, params, label, timeout=None):
     return None, last_error or "unknown"
 
 
+def check_sources(timeout=5):
+    """Быстро проверить доступность Binance и Bitstamp (без длинных повторов)."""
+    checks = {
+        "binance": f"{config.BINANCE_BASE_URL}/api/v3/ping",
+        "bitstamp": f"{config.BITSTAMP_BASE_URL}/ticker/btcusd/",
+    }
+    status = {}
+    for source, url in checks.items():
+        try:
+            resp = requests.get(url, timeout=timeout)
+            if resp.status_code == 200:
+                status[source] = {"available": True, "error": None}
+            else:
+                status[source] = {"available": False, "error": f"HTTP {resp.status_code}"}
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            status[source] = {"available": False, "error": type(exc).__name__}
+    return status
+
+
 # ---------------------------------------------------------------------------
 # Binance
 # ---------------------------------------------------------------------------
@@ -236,14 +255,18 @@ def fetch_all(coins=None, days=None):
     return pd.concat(frames, ignore_index=True), failures, per_source
 
 
-def fetch_by_source(coins=None, days=None):
+def fetch_by_source(coins=None, days=None, sources=None):
     """Скачать данные и вернуть (dict по источникам, failures, per_source)."""
     coins = coins or config.COINS
     days = days or config.HISTORY_DAYS
+    sources = list(sources) if sources is not None else ["binance", "bitstamp"]
+    fetchers = {"binance": _fetch_binance_pair, "bitstamp": _fetch_bitstamp_pair}
     by_source, failures = {}, []
     per_source = {"binance": 0, "bitstamp": 0}
-    for source, fetcher in (("binance", _fetch_binance_pair),
-                            ("bitstamp", _fetch_bitstamp_pair)):
+    for source in sources:
+        fetcher = fetchers.get(source)
+        if fetcher is None:
+            continue
         print(f"  Источник: {source}...")
         parts = []
         for code, info in coins.items():
@@ -274,37 +297,47 @@ def clean_and_save(raw_df, path=None):
     return clean, stats, saved
 
 
-def update_dataset(coins=None, days=None, path=None):
+def update_dataset(coins=None, days=None, path=None, sources=None):
     """Безопасно обновить данные: сырые → data/raw/, затем очистка → market_data.csv.
 
-    Возвращает dict со статистикой. При полном сбое сети очищенный CSV не меняется.
+    sources ограничивает набор источников (например, только доступные API).
+    Возвращает dict со статистикой загрузки и итогового объединённого датасета.
+    При полном сбое сети очищенный CSV не меняется, но в data возвращается
+    последний локальный датасет.
     """
     path = Path(path or config.DATASET_FILE)
     previous = load_dataset(path)
-    by_source, failures, per_source = fetch_by_source(coins, days)
+    by_source, failures, per_source = fetch_by_source(coins, days, sources)
     raw_all = pd.concat([d for d in by_source.values() if not d.empty], ignore_index=True) \
         if any(not d.empty for d in by_source.values()) else pd.DataFrame(columns=DATASET_COLUMNS)
 
-    # Сохраняем сырые данные (как получено, без изменений).
+    # Сохраняем сырые данные только по фактически загруженным источникам.
     raw_paths = save_raw(by_source)
 
-    # Очистка полученных (свежих) данных: статистика относится именно к ним.
+    # Статистика именно свежих данных (для контроля загрузки).
     from modules.processing import clean_data
-    new_clean, stats = clean_data(raw_all)
-    # Объединяем с прежним датасетом и повторно нормализуем (убираем пересечения дат).
+    new_clean, new_stats = clean_data(raw_all)
+
+    # Объединяем с прежним датасетом и нормализуем; дубликаты пересечения дат
+    # удаляются по ключу (date, source, coin). Исторические данные сохраняются.
     parts = [frame for frame in (previous, new_clean) if not frame.empty]
     combined = pd.concat(parts, ignore_index=True) if len(parts) > 1 else (parts[0] if parts else new_clean)
-    combined_clean, _ = clean_data(combined)
+    combined_clean, combined_stats = clean_data(combined)
 
     result = {
         "fetched_rows": len(raw_all),
         "raw_paths": {k: str(v) for k, v in raw_paths.items()},
         "previous_rows": len(previous),
+        "new_rows": len(new_clean),
+        "combined_rows": len(combined_clean),
         "clean_rows": len(combined_clean),
         "total_rows": len(combined_clean),
         "failures": failures,
         "per_source": per_source,
-        "stats": stats,
+        "stats": new_stats,
+        "new_stats": new_stats,
+        "combined_stats": combined_stats,
+        "data": combined_clean,
         "saved": False,
     }
     if len(new_clean) > 0 and len(combined_clean) >= len(previous):

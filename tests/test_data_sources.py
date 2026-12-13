@@ -2,6 +2,7 @@
 from unittest.mock import patch, MagicMock
 
 import pandas as pd
+import requests
 
 from modules import data_sources as ds
 import config
@@ -180,3 +181,68 @@ def test_clean_and_save_skips_when_all_invalid(tmp_path):
     clean, stats, saved = ds.clean_and_save(raw, target)
     assert not saved
     assert not target.exists()
+
+
+def test_check_sources_reports_availability(monkeypatch):
+    def fake_get(url, timeout=None):
+        if "binance" in url:
+            return _resp(200, {})
+        raise requests.exceptions.ConnectionError()
+
+    monkeypatch.setattr(ds.requests, "get", fake_get)
+    status = ds.check_sources()
+    assert status["binance"]["available"] is True
+    assert status["bitstamp"]["available"] is False
+    assert status["bitstamp"]["error"] == "ConnectionError"
+
+
+def _frame(source, coin, dates):
+    return pd.DataFrame({
+        "date": pd.to_datetime(dates), "source": source, "coin": coin,
+        "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0,
+        "volume": 10.0, "quote_volume": 1000.0})
+
+
+def test_update_dataset_combined_stats_and_deduplication(tmp_path, monkeypatch):
+    """История сохраняется, пересечение дат удаляется, итоговые счётчики согласованы."""
+    monkeypatch.setattr(config, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(config, "RAW_BINANCE_FILE", tmp_path / "raw" / "binance_raw.csv")
+    monkeypatch.setattr(config, "RAW_BITSTAMP_FILE", tmp_path / "raw" / "bitstamp_raw.csv")
+    target = tmp_path / "market_data.csv"
+
+    previous = pd.concat([
+        _frame("binance", "BTC", ["2025-01-01", "2025-01-02"]),
+        _frame("bitstamp", "BTC", ["2025-01-01", "2025-01-02"]),
+    ], ignore_index=True)
+    ds.save_dataset_atomic(previous, target)
+
+    fresh = _frame("binance", "BTC", ["2025-01-02", "2025-01-03", "2025-01-04"])
+    monkeypatch.setattr(ds, "fetch_by_source", lambda *a, **k: (
+        {"binance": fresh}, [], {"binance": len(fresh), "bitstamp": 0}))
+
+    res = ds.update_dataset({"BTC": config.COINS["BTC"]}, 30, target, sources=["binance"])
+    assert res["saved"] is True
+    assert res["previous_rows"] == 4
+    assert res["new_rows"] == 3
+    assert res["combined_rows"] == 6
+    assert len(res["data"]) == 6
+    assert res["combined_stats"]["duplicates"] == 1
+    assert set(res["data"]["source"]) == {"binance", "bitstamp"}
+    assert res["data"]["date"].min().date().isoformat() == "2025-01-01"
+    assert res["data"]["date"].max().date().isoformat() == "2025-01-04"
+
+
+def test_update_dataset_both_sources_unavailable_uses_previous(tmp_path):
+    target = tmp_path / "market_data.csv"
+    previous = pd.concat([
+        _frame("binance", "BTC", ["2025-01-01", "2025-01-02"]),
+        _frame("bitstamp", "BTC", ["2025-01-01", "2025-01-02"]),
+    ], ignore_index=True)
+    ds.save_dataset_atomic(previous, target)
+
+    res = ds.update_dataset({"BTC": config.COINS["BTC"]}, 30, target, sources=[])
+    assert res["saved"] is False
+    assert res["previous_rows"] == 4
+    assert res["combined_rows"] == 4
+    assert len(res["data"]) == 4
+    assert set(res["data"]["source"]) == {"binance", "bitstamp"}
