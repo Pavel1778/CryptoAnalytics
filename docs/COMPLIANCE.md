@@ -77,7 +77,7 @@ Binance и Bitstamp. Тема относится к анализу открыт�
 | Исходный датасет | `data/market_data.csv`, сырые — `data/raw/` | Выполнено |
 | Сохранённые графики | `results/charts/` (4 PNG) | Выполнено |
 | Файлы для запуска | `config.py`, `requirements.txt` | Выполнено |
-| requirements.txt | есть (pandas, numpy, matplotlib, requests, rich, python-pptx, pypandoc-binary) | Выполнено |
+| requirements.txt | есть (pandas, numpy, matplotlib, Pillow, requests, rich, python-pptx, pypandoc-binary) | Выполнено |
 | Отчёт | `REPORT.md` и `REPORT.docx` | Выполнено |
 | Отчёт: название, цель, задачи | §1–4 | Выполнено |
 | Отчёт: датасет и источник | §5–6 | Выполнено |

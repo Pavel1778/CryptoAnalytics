@@ -51,6 +51,7 @@
 - Pandas — загрузка, очистка, фильтрация, сортировка и анализ табличных данных.
 - NumPy — математические и статистические вычисления.
 - Matplotlib — построение графиков.
+- Pillow — генерация ассетов презентации (`tools/build_presentation.py`).
 - Requests — взаимодействие с API.
 - Rich — оформление консольного интерфейса.
 
@@ -130,9 +131,12 @@
 - `results/report.txt` — текстовые выводы и статистика очистки.
 - `results/charts/` — сохранённые графики.
 - `results/presentation.pptx` — презентация (7 слайдов).
+- `results/presentation.pdf` — PDF-версия для предпросмотра.
+- `results/presentation_preview.png` — контактный лист всех слайдов.
+- `results/presentation_assets/` — PNG-ассеты презентации.
 - `REPORT.md` — исходный текст отчёта.
 - `REPORT.docx` — отчёт в формате Word.
-- `tools/build_presentation.py` — генератор презентации.
+- `tools/build_presentation.py` — генератор презентации и ассетов.
 - `tools/build_report.py` — генератор `REPORT.docx` из `REPORT.md`.
 - `docs/` — аудит данных, использование ИИ, тезисы защиты, соответствие ТЗ.
 
