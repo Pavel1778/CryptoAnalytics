@@ -1,6 +1,4 @@
-"""Графики: генерация, палитра, отсутствие брендирования."""
-from pathlib import Path
-
+"""Графики: ровно четыре файла, палитра, отсутствие брендирования."""
 import pandas as pd
 
 from modules.processing import process_data
@@ -8,11 +6,8 @@ from modules.analysis import build_summary, compare_sources
 from modules import visualization, chart_style as cs
 from modules.report import save_report
 
-EXPECTED = ["price_dynamics.png", "price_normalized.png", "period_return.png",
-            "daily_returns.png", "returns_distribution.png", "annual_volatility.png",
-            "rolling_volatility.png", "trading_volume.png", "max_drawdown.png",
-            "drawdown_curves.png", "risk_return.png", "source_price_compare.png",
-            "source_price_diff.png", "market_metrics_heatmap.png"]
+EXPECTED = ["drawdown_curves.png", "risk_return.png",
+            "source_price_diff.png", "trading_volume.png"]
 
 
 def _df():
@@ -28,12 +23,22 @@ def _df():
     return process_data(pd.DataFrame(rows))
 
 
-def test_all_14_charts(tmp_path):
+def test_all_four_charts(tmp_path):
     paths = visualization.create_all_charts(_df(), tmp_path)
     assert [p.name for p in paths] == EXPECTED
-    assert len(paths) >= 12
+    assert len(paths) == 4
     for p in paths:
         assert p.exists() and p.stat().st_size > 3000
+
+
+def test_no_obsolete_charts(tmp_path):
+    visualization.create_all_charts(_df(), tmp_path)
+    created = {p.name for p in tmp_path.glob("*.png")}
+    assert created == set(EXPECTED)
+
+
+def test_chart_files_constant_matches_generator():
+    assert visualization.CHART_FILES == EXPECTED
 
 
 def test_palette_constant_and_distinct():
@@ -57,3 +62,6 @@ def test_report_offline(tmp_path):
     text = path.read_text(encoding="utf-8")
     for sec in ("СРАВНИТЕЛЬНАЯ СТАТИСТИКА", "СРАВНЕНИЕ BINANCE И BITSTAMP", "ГРАФИКИ"):
         assert sec in text
+    for name in EXPECTED:
+        assert name in text
+    assert "chart_gallery" not in text

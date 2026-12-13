@@ -1,5 +1,4 @@
 """Тест презентации: 5–7 слайдов, реальные графики, без переполнения."""
-import importlib.util
 from pathlib import Path
 
 import pytest

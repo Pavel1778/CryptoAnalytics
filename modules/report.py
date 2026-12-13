@@ -2,8 +2,6 @@
 from datetime import datetime
 from pathlib import Path
 
-import config
-
 
 def _table(df, columns):
     if df is None or df.empty:
@@ -59,23 +57,12 @@ def save_report(summary, drawdowns, volume_dynamics, output_dir,
         "5. ГРАФИКИ (results/charts/)",
     ]
     for name, title in [
-        ("price_dynamics.png", "динамика цен по активам (Binance и Bitstamp)"),
-        ("price_normalized.png", "нормированная динамика (база 100)"),
-        ("period_return.png", "доходность за период"),
-        ("daily_returns.png", "ежедневная доходность"),
-        ("returns_distribution.png", "распределение дневной доходности"),
-        ("annual_volatility.png", "годовая волатильность"),
-        ("rolling_volatility.png", "скользящая волатильность (30 дней)"),
-        ("trading_volume.png", "средний дневной оборот"),
-        ("max_drawdown.png", "максимальная просадка"),
         ("drawdown_curves.png", "кривые просадки"),
         ("risk_return.png", "риск и доходность"),
-        ("source_price_compare.png", "сравнение цен источников"),
-        ("source_price_diff.png", "расхождение цен источников"),
-        ("market_metrics_heatmap.png", "сводные рыночные показатели"),
+        ("source_price_diff.png", "расхождение цен Binance и Bitstamp"),
+        ("trading_volume.png", "средний дневной торговый объём"),
     ]:
         lines.append(f"  {name:28} — {title}")
-    lines.append("  Галерея: results/chart_gallery/index.html")
 
     lines += [
         "",

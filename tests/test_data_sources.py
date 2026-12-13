@@ -1,9 +1,7 @@
 """Тесты загрузки данных: моки сети, пагинация, повторы, атомарное сохранение."""
-import os
 from unittest.mock import patch, MagicMock
 
 import pandas as pd
-import pytest
 
 from modules import data_sources as ds
 import config

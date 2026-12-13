@@ -101,7 +101,7 @@ def rule(title=""):
 # ---------------------------------------------------------------------------
 # Таблицы
 # ---------------------------------------------------------------------------
-def table(columns, rows, title=None, justify=None, wide=False):
+def table(columns, rows, title=None, justify=None, wide=False, no_wrap=True):
     """Аккуратная таблица. columns — список (заголовок, ключ или None)."""
     if not _RICH:
         if title:
@@ -115,7 +115,8 @@ def table(columns, rows, title=None, justify=None, wide=False):
               header_style="bold cyan", expand=wide, show_edge=False)
     for idx, (label, _key) in enumerate(columns):
         align = "right" if (justify and justify[idx] == "r") else "left"
-        t.add_column(label, justify=align, no_wrap=True)
+        t.add_column(label, justify=align, no_wrap=no_wrap,
+                     overflow="ellipsis" if no_wrap else "fold")
     for r in rows:
         t.add_row(*[str(v) for v in r])
     console().print(t)

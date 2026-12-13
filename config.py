@@ -4,6 +4,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 RESULTS_DIR = BASE_DIR / "results"
+CHARTS_DIR = RESULTS_DIR / "charts"
 
 # Сырые данные (как получено от бирж, без изменений) и очищенный датасет.
 RAW_DIR = DATA_DIR / "raw"

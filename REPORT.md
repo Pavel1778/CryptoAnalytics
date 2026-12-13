@@ -50,7 +50,7 @@ Python для сравнительного анализа десяти крип�
 |---|---|
 | pandas | загрузка, очистка, фильтрация, сортировка, группировка |
 | numpy | статистические расчёты (среднее, std, min/max, просадка) |
-| matplotlib | 14 графиков |
+| matplotlib | 4 графика |
 | requests | загрузка данных (только при обновлении) |
 | rich | оформление консольного интерфейса |
 | python-pptx | сборка презентации (`tools/build_presentation.py`), не часть программы |
@@ -118,60 +118,16 @@ Python для сравнительного анализа десяти крип�
 
 ## 13. Визуализация
 
-14 графиков в `results/charts/` (единая палитра, постоянный цвет монеты):
+Четыре графика в `results/charts/` (единая палитра, постоянный цвет монеты):
 
-1. `price_dynamics.png` — динамика цен по активам (Binance и Bitstamp).
-2. `price_normalized.png` — нормированная динамика (база 100).
-3. `period_return.png` — доходность за период.
-4. `daily_returns.png` — ежедневная доходность.
-5. `returns_distribution.png` — распределение дневной доходности.
-6. `annual_volatility.png` — годовая волатильность.
-7. `rolling_volatility.png` — скользящая волатильность (30 дней).
-8. `trading_volume.png` — средний дневной оборот.
-9. `max_drawdown.png` — максимальная просадка.
-10. `drawdown_curves.png` — кривые просадки.
-11. `risk_return.png` — риск и доходность.
-12. `source_price_compare.png` — сравнение цен источников.
-13. `source_price_diff.png` — расхождение цен источников.
-14. `market_metrics_heatmap.png` — сводные рыночные показатели.
+1. `drawdown_curves.png` — кривые просадки.
+2. `risk_return.png` — риск и доходность.
+3. `source_price_diff.png` — расхождение цен Binance и Bitstamp.
+4. `trading_volume.png` — средний дневной торговый объём.
+
+HTML-галерея и каталог графиков не создаются.
 
 ### Графики
-
-**Динамика цен по активам (Binance и Bitstamp)** (`results/charts/price_dynamics.png`)
-
-![Динамика цен по активам (Binance и Bitstamp)](results/charts/price_dynamics.png)
-
-**Нормированная динамика (начало периода = 100)** (`results/charts/price_normalized.png`)
-
-![Нормированная динамика (начало периода = 100)](results/charts/price_normalized.png)
-
-**Доходность за период** (`results/charts/period_return.png`)
-
-![Доходность за период](results/charts/period_return.png)
-
-**Ежедневная доходность по активам** (`results/charts/daily_returns.png`)
-
-![Ежедневная доходность по активам](results/charts/daily_returns.png)
-
-**Распределение дневной доходности** (`results/charts/returns_distribution.png`)
-
-![Распределение дневной доходности](results/charts/returns_distribution.png)
-
-**Годовая волатильность** (`results/charts/annual_volatility.png`)
-
-![Годовая волатильность](results/charts/annual_volatility.png)
-
-**Скользящая волатильность (30 дней)** (`results/charts/rolling_volatility.png`)
-
-![Скользящая волатильность (30 дней)](results/charts/rolling_volatility.png)
-
-**Средний дневной оборот** (`results/charts/trading_volume.png`)
-
-![Средний дневной оборот](results/charts/trading_volume.png)
-
-**Максимальная просадка** (`results/charts/max_drawdown.png`)
-
-![Максимальная просадка](results/charts/max_drawdown.png)
 
 **Кривые просадки** (`results/charts/drawdown_curves.png`)
 
@@ -181,19 +137,13 @@ Python для сравнительного анализа десяти крип�
 
 ![Риск и доходность](results/charts/risk_return.png)
 
-**Сравнение цен источников** (`results/charts/source_price_compare.png`)
+**Расхождение цен Binance и Bitstamp** (`results/charts/source_price_diff.png`)
 
-![Сравнение цен источников](results/charts/source_price_compare.png)
+![Расхождение цен Binance и Bitstamp](results/charts/source_price_diff.png)
 
-**Расхождение цен источников** (`results/charts/source_price_diff.png`)
+**Средний дневной торговый объём** (`results/charts/trading_volume.png`)
 
-![Расхождение цен источников](results/charts/source_price_diff.png)
-
-**Сводные рыночные показатели** (`results/charts/market_metrics_heatmap.png`)
-
-![Сводные рыночные показатели](results/charts/market_metrics_heatmap.png)
-
-Полная интерактивная галерея: `results/chart_gallery/index.html`.
+![Средний дневной торговый объём](results/charts/trading_volume.png)
 
 ## 14. Полученные результаты (Binance, ~365 дней)
 
@@ -252,12 +202,13 @@ Python для сравнительного анализа десяти крип�
 Оценка волатильности через размах «high − low» отклонена как методически
 некорректная, ATR — как избыточный для годового сравнения.
 
-**3. Разработка визуализаций.** Помощник предложил для десяти рядов использовать
-малые панели, выносить легенду под область графика и подписывать оси. Это
-реализовано: малые панели для цен, дневной доходности и скользящей волатильности,
-легенда под графиком (`legend_below`, `ncol=10`), единая палитра с постоянным
-цветом монеты, подписи осей у всех 14 графиков. Интерактивные графики отклонены:
-проект консольный и офлайн.
+**3. Разработка визуализаций.** Помощник предложил выносить легенду под область
+графика, подписывать оси и указывать корректные единицы измерения. Это
+реализовано: кривые просадки с легендой под областью данных (`legend_below`,
+`ncol=10`), точечная диаграмма «риск — доходность», парные столбцы расхождения
+цен и горизонтальные столбцы объёмов, единая палитра с постоянным цветом монеты,
+подписи осей и корректные проценты у всех четырёх графиков. Интерактивные
+графики отклонены: проект консольный и офлайн.
 
 Каждая рекомендация проверялась по данным и коду; принятые решения реализованы и
 покрыты тестами.

@@ -1,5 +1,5 @@
 ОТЧЁТ: СРАВНИТЕЛЬНЫЙ АНАЛИЗ КРИПТОВАЛЮТ
-Дата формирования: 2026-12-08 18:30:14 UTC
+Дата формирования: 2026-12-13 11:30:28 UTC
 Период данных: 2025-12-09 — 2026-12-08
 Источники данных: Binance (USDT) и Bitstamp (USD), публичные API без ключа.
 Активы (10): ADA AVAX BTC DOGE DOT ETH LINK LTC SOL XRP
@@ -69,21 +69,10 @@ bitstamp  SOL       20,752,031.00        20,336,361.10      -2.00
 bitstamp  XRP       24,556,391.35        22,367,471.69      -8.91
 
 5. ГРАФИКИ (results/charts/)
-  price_dynamics.png           — динамика цен по активам (Binance и Bitstamp)
-  price_normalized.png         — нормированная динамика (база 100)
-  period_return.png            — доходность за период
-  daily_returns.png            — ежедневная доходность
-  returns_distribution.png     — распределение дневной доходности
-  annual_volatility.png        — годовая волатильность
-  rolling_volatility.png       — скользящая волатильность (30 дней)
-  trading_volume.png           — средний дневной оборот
-  max_drawdown.png             — максимальная просадка
   drawdown_curves.png          — кривые просадки
   risk_return.png              — риск и доходность
-  source_price_compare.png     — сравнение цен источников
-  source_price_diff.png        — расхождение цен источников
-  market_metrics_heatmap.png   — сводные рыночные показатели
-  Галерея: results/chart_gallery/index.html
+  source_price_diff.png        — расхождение цен Binance и Bitstamp
+  trading_volume.png           — средний дневной торговый объём
 
 6. ОГРАНИЧЕНИЯ
 Показатели описывают только выбранный исторический период.

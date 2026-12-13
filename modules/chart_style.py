@@ -1,9 +1,7 @@
 """Единая визуальная система для графиков.
 
-Светлая нейтральная тема. Централизованная палитра для 10 активов (цвет
-монеты постоянен во всех графиках) и стилевое различие источников
-(Binance — сплошная линия, Bitstamp — штриховая с маркерами). Без
-брендирования и водяных знаков.
+Светлая нейтральная тема. Централизованная палитра для 10 активов: цвет
+монеты постоянен во всех графиках. Без брендирования и водяных знаков.
 """
 from __future__ import annotations
 
@@ -21,7 +19,6 @@ TEXT = "#1F2933"
 MUTED = "#5B6B7B"
 ACCENT = "#2F6DB5"
 UP = "#1E8E5A"
-DOWN = "#C0392B"
 
 # Постоянные цвета 10 монет (узнаваемые и различимые).
 COIN_COLORS = {
@@ -38,12 +35,6 @@ COIN_COLORS = {
 }
 COIN_ORDER = ["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "LINK", "AVAX", "DOT"]
 
-# Стиль линии по источнику (цвет при этом — цвет монеты).
-SOURCE_STYLE = {
-    "binance":  {"linestyle": "-", "marker": None, "linewidth": 1.9, "alpha": 0.95},
-    "bitstamp": {"linestyle": "--", "marker": "o", "markersize": 3, "linewidth": 1.2, "alpha": 0.9},
-}
-
 
 def coin_color(coin: str) -> str:
     return COIN_COLORS.get(coin, ACCENT)
@@ -53,10 +44,6 @@ def coin_sequence(coins) -> list[str]:
     known = [c for c in COIN_ORDER if c in coins]
     extra = sorted(c for c in coins if c not in COIN_ORDER)
     return known + extra
-
-
-def source_style(source: str) -> dict:
-    return SOURCE_STYLE.get(source, {"linestyle": "-", "marker": None, "linewidth": 1.5})
 
 
 def apply_theme():
@@ -89,17 +76,6 @@ def style_axes(ax, grid_axis="y"):
         ax.spines[spine].set_visible(False)
 
 
-def fmt_price(v, _pos=None):
-    if v is None:
-        return ""
-    av = abs(v)
-    if av >= 1000:
-        return f"{v:,.0f}"
-    if av >= 1:
-        return f"{v:,.2f}"
-    return f"{v:.4f}"
-
-
 def fmt_volume_usd(v, _pos=None):
     if v is None:
         return ""
@@ -113,24 +89,17 @@ def fmt_volume_usd(v, _pos=None):
     return f"{v:.0f}"
 
 
-def fmt_pct(v, _pos=None):
-    return f"{v:.0f}%"
+def _pct_formatter(signed=False, decimals=0):
+    def _fmt(value, _pos=None):
+        if abs(value) < 1e-9:
+            return "0%"
+        template = f"{{:+.{decimals}f}}%" if signed else f"{{:.{decimals}f}}%"
+        return template.format(value)
+    return _fmt
 
 
-def fmt_pct_signed(v, _pos=None):
-    return f"{v:+.0f}%"
-
-
-def money_axis(ax, axis="y"):
-    (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(mticker.FuncFormatter(fmt_volume_usd))
-
-
-def price_axis(ax, axis="y"):
-    (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(mticker.FuncFormatter(fmt_price))
-
-
-def pct_axis(ax, axis="y", signed=False):
-    fn = mticker.FuncFormatter(fmt_pct_signed if signed else fmt_pct)
+def pct_axis(ax, axis="y", signed=False, decimals=0):
+    fn = mticker.FuncFormatter(_pct_formatter(signed, decimals))
     (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(fn)
 
 
