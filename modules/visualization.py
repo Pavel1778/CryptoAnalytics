@@ -46,7 +46,8 @@ def plot_drawdown_curves(df, path):
     """Кривые просадки: отклонение цены от накопленного максимума."""
     base = df[df["source"] == "binance"] if "binance" in set(df["source"]) else df
     fig, ax = cs.new_figure((12, 6.5), "Кривые просадки активов",
-                            "Отклонение цены от накопленного максимума, %")
+                            "Binance; отклонение цены от накопленного максимума, %\n"
+                            "0% — цена достигла нового максимума")
     for coin in _coins(base):
         g = base[base["coin"] == coin].sort_values("date")
         ax.plot(g["date"], g["drawdown_pct"], label=coin, color=_color(coin), linewidth=1.4)
@@ -64,7 +65,8 @@ def plot_risk_return(summary, path):
     """Точечная диаграмма: годовая волатильность против доходности за период."""
     data = _base_summary(summary).dropna(subset=["annual_volatility_pct", "change_period_pct"])
     fig, ax = cs.new_figure((10, 6), "Риск и доходность активов",
-                            "Ось X — годовая волатильность, %; ось Y — доходность за период, %")
+                            "Binance; X — годовая волатильность, %, Y — доходность за период, %\n"
+                            "Левее и выше — ниже риск и выше доходность")
     for _, r in data.iterrows():
         ax.scatter(r["annual_volatility_pct"], r["change_period_pct"], s=170,
                    color=_color(r["coin"]), edgecolor=cs.TEXT, linewidth=0.8, zorder=3)
@@ -86,7 +88,9 @@ def plot_source_price_diff(df, path):
         return None
     comp = comp.sort_values("avg_diff_pct")
     fig, ax = cs.new_figure((11, 6), "Расхождение цен Binance и Bitstamp",
-                            "Средняя и максимальная разница цен по общим датам, %")
+                            "Средняя и максимальная разница цен по общим датам, %\n"
+                            "Binance (USDT) и Bitstamp (USD); база — Bitstamp, "
+                            "USDT принят близким к USD")
     x = np.arange(len(comp))
     w = 0.38
     ax.bar(x - w / 2, comp["avg_diff_pct"], w, color=cs.ACCENT, label="Средняя разница")
@@ -103,23 +107,28 @@ def plot_source_price_diff(df, path):
     ax.set_xlabel("Актив")
     ax.set_ylabel("Расхождение цен, %")
     ax.legend(loc="upper left")
+    fig.supxlabel("Разница = |P Binance − P Bitstamp| / P Bitstamp × 100 %",
+                  fontsize=8, color=cs.MUTED)
     return _save(fig, path)
 
 
 def plot_trading_volume(summary, path):
-    """Средний дневной оборот в USD (логарифмическая шкала)."""
+    """Средний дневной оборот Binance в USDT (логарифмическая шкала)."""
     data = _base_summary(summary).dropna(subset=["average_quote_volume_usd"])
     data = data.sort_values("average_quote_volume_usd")
     fig, ax = cs.new_figure((11, 6), "Средний дневной торговый объём",
-                            "Средний quote_volume в USD (логарифмическая шкала)")
+                            "Binance; средний quote_volume в USDT (≈ USD), "
+                            "логарифмическая шкала")
     ax.barh(data["coin"], data["average_quote_volume_usd"],
             color=[_color(c) for c in data["coin"]], height=0.65)
     for i, v in enumerate(data["average_quote_volume_usd"]):
         ax.annotate(cs.fmt_volume_usd(v), (v, i), va="center", ha="left",
                     fontsize=9, color=cs.TEXT)
     ax.set_xscale("log")
+    ax.set_xlim(data["average_quote_volume_usd"].min() * 0.6,
+                data["average_quote_volume_usd"].max() * 1.8)
     cs.style_axes(ax, grid_axis="x")
-    ax.set_xlabel("Средний оборот, USD (лог. шкала)")
+    ax.set_xlabel("Средний оборот, USDT (лог. шкала)")
     ax.set_ylabel("Актив")
     return _save(fig, path)
 

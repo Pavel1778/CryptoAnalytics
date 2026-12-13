@@ -4,13 +4,17 @@
 начальная/конечная цена, изменение за период (%), абсолютная доходность,
 средняя/максимальная/минимальная дневная доходность, стандартное отклонение
 доходности, годовая волатильность, максимальная просадка, средний и общий
-объём торгов (USD). Отдельно — сравнение цен между источниками.
+объём торгов. Отдельно — сравнение цен между источниками.
+
+Валюта котировки различается: Binance — USDT, Bitstamp — USD. Колонка
+quote_currency фиксирует это явно; суффикс _usd в именах колонок означает
+«в котировочной валюте источника», а не приведение к одному доллару.
 """
 import numpy as np
 import pandas as pd
 
 SUMMARY_COLUMNS = [
-    "source", "coin", "records", "start_date", "end_date",
+    "source", "quote_currency", "coin", "records", "start_date", "end_date",
     "start_price_usd", "latest_price_usd", "change_period_pct", "absolute_return_usd",
     "average_daily_return_pct", "max_daily_return_pct", "min_daily_return_pct",
     "std_daily_return_pct", "annual_volatility_pct", "max_drawdown_pct",
@@ -19,6 +23,7 @@ SUMMARY_COLUMNS = [
 ]
 
 TRADING_DAYS = 365
+QUOTE_CURRENCIES = {"binance": "USDT", "bitstamp": "USD"}
 
 
 def _safe_change(first, last):
@@ -43,6 +48,7 @@ def build_summary(df):
         std_ret = float(np.std(returns, ddof=1)) if len(returns) > 1 else np.nan
         rows.append({
             "source": source,
+            "quote_currency": QUOTE_CURRENCIES.get(source, "USD"),
             "coin": coin,
             "records": int(len(group)),
             "start_date": group["date"].min().date(),
@@ -100,22 +106,31 @@ def calculate_volume_dynamics(df):
 
 
 def compare_sources(df):
-    """Расхождение цен закрытия между источниками по общим датам, %."""
+    """Расхождение цен закрытия между источниками по общим датам, %.
+
+    Binance котирует в USDT, Bitstamp — в USD. USDT — стейблкоин, близкий к USD,
+    поэтому цены сопоставимы без отдельного курса; остаточное отклонение USDT/USD
+    входит в расхождение. База — Bitstamp (USD):
+    diff = |P_binance − P_bitstamp| / P_bitstamp × 100 %.
+    Сравниваются только одинаковые активы и общие даты.
+    """
     cols = ["coin", "common_days", "avg_diff_pct", "max_diff_pct"]
     if df is None or df.empty or "source" not in df.columns:
         return pd.DataFrame(columns=cols)
     sources = sorted(df["source"].unique())
     if len(sources) < 2:
         return pd.DataFrame(columns=cols)
-    a, b = sources[0], sources[1]
+    base = "bitstamp" if "bitstamp" in sources else sources[-1]
+    other = next(src for src in sources if src != base)
     rows = []
     for coin in sorted(df["coin"].unique()):
-        pa = df[(df["source"] == a) & (df["coin"] == coin)][["date", "close"]]
-        pb = df[(df["source"] == b) & (df["coin"] == coin)][["date", "close"]]
-        merged = pa.merge(pb, on="date", suffixes=("_a", "_b")).dropna()
+        pa = df[(df["source"] == other) & (df["coin"] == coin)][["date", "close"]]
+        pb = df[(df["source"] == base) & (df["coin"] == coin)][["date", "close"]]
+        merged = pa.merge(pb, on="date", how="inner", suffixes=("_a", "_b")).dropna()
         if merged.empty:
             continue
-        diff = (merged["close_a"] - merged["close_b"]).abs() / merged["close_b"].replace(0, np.nan) * 100
+        diff = ((merged["close_a"] - merged["close_b"]).abs()
+                / merged["close_b"].replace(0, np.nan) * 100)
         rows.append({"coin": coin, "common_days": int(len(merged)),
                      "avg_diff_pct": float(diff.mean()), "max_diff_pct": float(diff.max())})
     return pd.DataFrame(rows)[cols] if rows else pd.DataFrame(columns=cols)

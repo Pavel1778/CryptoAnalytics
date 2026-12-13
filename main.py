@@ -10,12 +10,14 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 import config
-from modules import ui
+from modules import filtering, ui
+from modules.analysis import QUOTE_CURRENCIES
 from modules.data_sources import source_status, update_dataset
 from modules.pipeline import PipelineResult, run_pipeline
 from modules.processing import validate_structure
@@ -185,7 +187,9 @@ def show_data():
         ("Период", f"{df['date'].min().date()} — {df['date'].max().date()}"),
         ("Активов", f"{df['coin'].nunique()}"),
         ("Источников", f"{df['source'].nunique()} (" +
-         ", ".join(config.SOURCE_LABELS.get(s, s) for s in sorted(df['source'].unique())) + ")"),
+         ", ".join(f"{config.SOURCE_LABELS.get(s, s)} "
+                   f"({QUOTE_CURRENCIES.get(s, 'USD')})"
+                   for s in sorted(df['source'].unique())) + ")"),
         ("Обязательные столбцы", "все на месте" if not problems else "; ".join(problems)),
     ], border="green")
     ui.table([("Столбец", None), ("Тип данных", None)],
@@ -200,10 +204,101 @@ def show_data():
                      f"{r['close']:,.2f}", _compact_usd(r["quote_volume"]),
                      "—" if pd.isna(r["daily_return_pct"]) else f"{r['daily_return_pct']:+.2f}",
                      "—" if pd.isna(r["drawdown_pct"]) else f"{r['drawdown_pct']:.2f}"])
-    ui.table([("Актив", None), ("Ист.", None), ("Дата", None), ("Цена, USD", None),
+    ui.table([("Актив", None), ("Ист.", None), ("Дата", None), ("Цена, quote", None),
               ("Оборот", None), ("Дн. дох., %", None), ("Просадка, %", None)],
              rows, title="Последние доступные значения",
              justify=["l", "l", "l", "r", "r", "r", "r"], no_wrap=False)
+    _offer_filter_submenu()
+
+
+# ---------------------------------------------------------------------------
+# 2b. Фильтрация и сортировка (подменю пункта 2)
+# ---------------------------------------------------------------------------
+def _ask(prompt):
+    try:
+        return input(prompt).strip()
+    except (EOFError, OSError):
+        return None
+
+
+def filter_view(df=None):
+    """Фильтрация и сортировка подготовленного датасета (подменю пункта 2)."""
+    if df is None:
+        result = _result()
+        if result is None or not result.ok or result.data.empty:
+            ui.warn("Данные не загружены. Выполните пункт 1 «Обновить данные».")
+            return None
+        df = result.data
+
+    ui.rule("Фильтрация и сортировка")
+    ui.message("Пустое поле = без ограничения по этому признаку.")
+    try:
+        coin = (_ask("Актив (например BTC, пусто — все): ") or "").upper() or None
+        source = (_ask("Источник (binance/bitstamp, пусто — все): ") or "").lower() or None
+        date_from = filtering.parse_date(
+            _ask("Дата от (YYYY-MM-DD, пусто — без ограничения): "))
+        date_to = filtering.parse_date(
+            _ask("Дата до (YYYY-MM-DD, пусто — без ограничения): "))
+        price_min = filtering.parse_number(_ask("Цена от (в валюте источника, пусто — без ограничения): "))
+        price_max = filtering.parse_number(_ask("Цена до (в валюте источника, пусто — без ограничения): "))
+    except ValueError as exc:
+        ui.error(f"Некорректное значение: {exc}")
+        return None
+
+    if coin and coin not in set(df["coin"]):
+        ui.warn(f"Актив {coin} отсутствует. Доступно: {', '.join(sorted(df['coin'].unique()))}")
+        return None
+    if source and source not in set(df["source"]):
+        ui.warn(f"Источник {source} отсутствует. Доступно: "
+                f"{', '.join(sorted(df['source'].unique()))}")
+        return None
+    if price_min is not None and price_max is not None and price_min > price_max:
+        ui.warn("«Цена от» больше «цена до» — пустой диапазон.")
+        return None
+    if (price_min is not None or price_max is not None) and source is None:
+        ui.warn("Цена задана в валюте источника: без выбора источника "
+                "USDT и USD сравниваются приблизительно.")
+
+    filtered = filtering.filter_data(df, coin=coin, source=source, date_from=date_from,
+                                     date_to=date_to, price_min=price_min,
+                                     price_max=price_max)
+    ui.success(f"После фильтрации записей: {len(filtered)} из {len(df)}")
+    if filtered.empty:
+        return filtered
+
+    sort_key = (_ask("Сортировать по (date/close/quote_volume/coin) [date]: ")
+                or "date").lower()
+    order = (_ask("Порядок (asc/desc) [asc]: ") or "asc").lower()
+    try:
+        ordered = filtering.sort_data(filtered, by=sort_key, ascending=(order != "desc"))
+    except ValueError as exc:
+        ui.error(str(exc))
+        return None
+
+    shown = min(15, len(ordered))
+    ui.message(f"Показаны первые {shown} из {len(ordered)} записей "
+               f"(сортировка: {sort_key}, {order}).")
+    rows = [[r["coin"], config.SOURCE_LABELS.get(r["source"], r["source"]),
+             str(pd.to_datetime(r["date"]).date()),
+             f"{r['close']:,.2f}", _compact_usd(r["quote_volume"])]
+            for _, r in ordered.head(15).iterrows()]
+    ui.table([("Актив", None), ("Источник", None), ("Дата", None),
+              ("Цена, quote", None), ("Оборот, quote", None)], rows,
+             title="Результат фильтрации и сортировки",
+             justify=["l", "l", "l", "r", "r"], no_wrap=False)
+    return ordered
+
+
+def _offer_filter_submenu():
+    """Предложить фильтрацию в интерактивном терминале (без нового пункта меню)."""
+    if not sys.stdin.isatty():
+        return
+    try:
+        answer = input("\nВыполнить фильтрацию и сортировку? [y/N]: ").strip().lower()
+    except (EOFError, OSError):
+        return
+    if answer in ("y", "yes", "д", "да"):
+        filter_view()
 
 
 # ---------------------------------------------------------------------------
@@ -213,12 +308,14 @@ def _summary_table(summary, title="Сравнительная таблица"):
     """Две компактные таблицы: результативность и цены/оборот."""
     perf, prices = [], []
     for _, r in summary.iterrows():
-        perf.append([r["coin"], config.SOURCE_LABELS.get(r["source"], r["source"]),
+        source_label = (f"{config.SOURCE_LABELS.get(r['source'], r['source'])} "
+                        f"({r['quote_currency']})")
+        perf.append([r["coin"], source_label,
                      f"{r['change_period_pct']:+.2f}",
                      f"{r['average_daily_return_pct']:+.3f}",
                      f"{r['annual_volatility_pct']:.1f}",
                      f"{r['max_drawdown_pct']:.2f}"])
-        prices.append([r["coin"], config.SOURCE_LABELS.get(r["source"], r["source"]),
+        prices.append([r["coin"], source_label,
                        f"{r['min_price_usd']:,.2f}",
                        f"{r['average_price_usd']:,.2f}",
                        f"{r['max_price_usd']:,.2f}",
@@ -227,8 +324,9 @@ def _summary_table(summary, title="Сравнительная таблица"):
               ("Ср.дн., %", None), ("Год.волат., %", None), ("Просадка, %", None)],
              perf, title=f"{title}: доходность и риск", justify=["l", "l", "r", "r", "r", "r"])
     ui.table([("Актив", None), ("Источник", None), ("Мин.цена", None), ("Ср.цена", None),
-              ("Макс.цена", None), ("Ср.оборот, USD", None)],
-             prices, title=f"{title}: цены и оборот", justify=["l", "l", "r", "r", "r", "r"])
+              ("Макс.цена", None), ("Ср.оборот", None)],
+             prices, title=f"{title}: цены и оборот (в валюте источника)",
+             justify=["l", "l", "r", "r", "r", "r"])
 
 
 def show_analytics():

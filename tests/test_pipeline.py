@@ -131,6 +131,32 @@ def test_pipeline_falls_back_to_raw_data(tmp_path, monkeypatch):
     assert (tmp_path / "report.txt").exists()
 
 
+def test_filter_view_uses_filtering_module(monkeypatch):
+    """Фильтрация и сортировка доступны из просмотра данных."""
+    import main
+
+    answers = iter(["BTC", "", "", "", "", "", "close", "desc"])
+    monkeypatch.setattr("builtins.input", lambda *a: next(answers))
+    captured = []
+    original = main.ui.table
+    monkeypatch.setattr(main.ui, "table",
+                        lambda columns, rows, **kw: (captured.append(rows),
+                                                     original(columns, rows, **kw))[1])
+    ordered = main.filter_view(df=_df())
+    assert ordered is not None and not ordered.empty
+    assert set(ordered["coin"]) == {"BTC"}
+    assert ordered["close"].is_monotonic_decreasing
+    assert captured and any(row[0] == "BTC" for row in captured[-1])
+
+
+def test_filter_view_rejects_unknown_coin(monkeypatch):
+    import main
+
+    answers = iter(["NOPE", "", "", "", "", ""])
+    monkeypatch.setattr("builtins.input", lambda *a: next(answers))
+    assert main.filter_view(df=_df()) is None
+
+
 def test_menu_has_only_four_actions_and_exit():
     import main
     assert [key for key, _label, _func in main.MENU] == ["1", "2", "3", "4", "0"]

@@ -24,6 +24,9 @@ def test_summary_columns_and_values():
     s = build_summary(_df())
     assert list(s.columns) == SUMMARY_COLUMNS
     assert len(s) == 4
+    assert set(s["quote_currency"]) == {"USDT", "USD"}
+    assert s[s["source"] == "binance"]["quote_currency"].iloc[0] == "USDT"
+    assert s[s["source"] == "bitstamp"]["quote_currency"].iloc[0] == "USD"
     btc = s[(s["coin"] == "BTC") & (s["source"] == "binance")].iloc[0]
     assert np.isclose(btc["change_period_pct"], 19.0)
     assert np.isclose(btc["absolute_return_usd"], 19.0)
