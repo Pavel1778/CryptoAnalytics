@@ -65,8 +65,9 @@ SLIDE_W = Inches(13.333)
 
 
 def bullets(slide, items, top=1.8, left=0.6, width=12.2, size=17):
+    height = min(4.8, 7.5 - top - 0.3)  # не выходить за пределы слайда
     box = slide.shapes.add_textbox(
-        Inches(left), Inches(top), Inches(width), Inches(4.8)
+        Inches(left), Inches(top), Inches(width), Inches(height)
     )
     tf = box.text_frame
     tf.word_wrap = True
@@ -80,9 +81,19 @@ def bullets(slide, items, top=1.8, left=0.6, width=12.2, size=17):
     return box
 
 
-def picture(slide, path, left, top, width):
+def picture(slide, path, left, top, max_width, max_height):
+    """Картинка с сохранением пропорций, вписанная в ячейку и центрированная."""
+    from PIL import Image
+
+    with Image.open(path) as img:
+        iw, ih = img.size
+    scale = min(max_width * 914400 / iw, max_height * 914400 / ih)
+    w, h = iw * scale / 914400, ih * scale / 914400
     slide.shapes.add_picture(
-        str(path), Inches(left), Inches(top), width=Inches(width)
+        str(path),
+        Inches(left + (max_width - w) / 2),
+        Inches(top + (max_height - h) / 2),
+        width=Inches(w), height=Inches(h),
     )
 
 
@@ -147,13 +158,13 @@ def build():
         ("Сверка бирж = |P_binance − P_bitstamp| / P_bitstamp × 100 %.", 0),
     ])
 
-    # Слайд 5 — графики
+    # Слайд 5 — графики (сетка 2×2, ячейки 6.05×2.95 дюйма без перекрытий)
     s = add_slide(prs)
     title_bar(s, "Четыре графика и их назначение")
-    picture(s, CHARTS / "drawdown_curves.png", 0.5, 1.5, 6.0)
-    picture(s, CHARTS / "risk_return.png", 6.8, 1.5, 6.0)
-    picture(s, CHARTS / "source_price_diff.png", 0.5, 4.4, 6.0)
-    picture(s, CHARTS / "trading_volume.png", 6.8, 4.4, 6.0)
+    picture(s, CHARTS / "drawdown_curves.png", 0.4, 1.30, 6.05, 2.95)
+    picture(s, CHARTS / "risk_return.png", 6.85, 1.30, 6.05, 2.95)
+    picture(s, CHARTS / "source_price_diff.png", 0.4, 4.35, 6.05, 2.95)
+    picture(s, CHARTS / "trading_volume.png", 6.85, 4.35, 6.05, 2.95)
 
     # Слайд 6 — результаты
     s = add_slide(prs)

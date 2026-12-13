@@ -49,9 +49,10 @@ def clean_data(data, verbose=True):
     stats["missing"] = int(data[KEY_COLUMNS].isna().any(axis=1).sum())
     data = data.dropna(subset=REQUIRED_COLUMNS)
 
-    # Проверка корректности рыночных значений
+    # Проверка корректности рыночных значений: цены > 0, объёмы >= 0, OHLC
     valid = (
-        (data[NUMERIC_COLUMNS] > 0).all(axis=1)
+        (data[["open", "high", "low", "close"]] > 0).all(axis=1)
+        & (data[["volume", "quote_volume"]] >= 0).all(axis=1)
         & (data["high"] >= data[["open", "close"]].max(axis=1))
         & (data["low"] <= data[["open", "close"]].min(axis=1))
         & (data["high"] >= data["low"])
@@ -60,8 +61,8 @@ def clean_data(data, verbose=True):
     data = data[valid]
 
     # Дубликаты по ключу (date, source, coin)
+    rows_before_dedup = len(data)
     key = data.set_index(KEY_COLUMNS)
-    duplicated = key.index.duplicated(keep=False)
 
     # Конфликтующие группы: один ключ, но разные значения close
     close_variants = (
@@ -75,7 +76,7 @@ def clean_data(data, verbose=True):
         data.sort_values("quote_volume")
         .drop_duplicates(KEY_COLUMNS, keep="last")
     )
-    stats["duplicates_removed"] = stats["rows_before"] - len(data)
+    stats["duplicates_removed"] = rows_before_dedup - len(data)
     stats["rows_after"] = len(data)
 
     if verbose:
