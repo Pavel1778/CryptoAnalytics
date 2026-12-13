@@ -68,8 +68,14 @@ def calculate_drawdowns(data):
     return pd.concat(frames, ignore_index=True)
 
 
-def compare_sources(data):
-    result = []
+def source_price_difference(data):
+    """Расхождение цен Binance и Bitstamp по общим датам.
+
+    Единая метрика для аналитики, CSV и графиков:
+      diff = |P_binance - P_bitstamp| / P_bitstamp * 100 %
+    База — Bitstamp (USD); USDT (Binance) принят близким к USD.
+    """
+    rows = []
 
     for coin, group in data.groupby("coin"):
         prices = group.pivot_table(
@@ -79,27 +85,26 @@ def compare_sources(data):
             aggfunc="mean"
         )
 
-        if "binance" not in prices or "bitstamp" not in prices:
+        if not {"binance", "bitstamp"}.issubset(prices.columns):
             continue
 
         common = prices.dropna(subset=["binance", "bitstamp"])
-
         if common.empty:
             continue
 
         difference = (
-            common["bitstamp"] / common["binance"] - 1
-        ) * 100
+            (common["binance"] - common["bitstamp"]).abs()
+            / common["bitstamp"] * 100
+        )
 
-        result.append({
+        rows.append({
             "coin": coin,
             "common_days": len(common),
             "average_difference_pct": difference.mean(),
-            "max_difference_pct": difference.max(),
-            "min_difference_pct": difference.min()
+            "max_difference_pct": difference.max()
         })
 
-    return pd.DataFrame(result).round(4)
+    return pd.DataFrame(rows).round(4)
 
 
 def key_insights(summary):

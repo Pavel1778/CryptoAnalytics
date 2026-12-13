@@ -7,10 +7,10 @@ from time import perf_counter
 import pandas as pd
 
 from config import DATASET_FILE, RESULTS_DIR, CHARTS_DIR
-from modules.processing import clean_data, filter_data
+from modules.processing import load_dataset, clean_data, filter_data
 from modules.analysis import (
     build_summary, calculate_drawdowns,
-    compare_sources, key_insights
+    source_price_difference, key_insights
 )
 from modules.visualization import create_charts
 
@@ -33,8 +33,8 @@ def run_pipeline():
             f"Датасет не найден: {DATASET_FILE}"
         )
 
-    raw = pd.read_csv(DATASET_FILE)
-    data = clean_data(raw)
+    raw = load_dataset(DATASET_FILE)
+    data, stats = clean_data(raw)
 
     if data.empty:
         raise ValueError("После очистки датасет оказался пустым.")
@@ -56,7 +56,7 @@ def run_pipeline():
 
     summary = build_summary(data)
     drawdowns = calculate_drawdowns(data)
-    comparison = compare_sources(data)
+    comparison = source_price_difference(data)
 
     summary.to_csv(
         RESULTS_DIR / "summary.csv", index=False
@@ -84,6 +84,11 @@ def run_pipeline():
         file.write(f"Количество записей: {len(data)}\n")
         file.write(f"Криптовалют: {data.coin.nunique()}\n")
         file.write(f"Источников: {data.source.nunique()}\n\n")
+        file.write("СТАТИСТИКА ОЧИСТКИ\n")
+        file.write(f"- строк до очистки: {stats['rows_before']}\n")
+        file.write(f"- удалено дубликатов: {stats['duplicates_removed']}\n")
+        file.write(f"- конфликтующих групп: {stats['conflicting_groups']}\n")
+        file.write(f"- некорректных значений: {stats['invalid_values']}\n\n")
         file.write("ОСНОВНЫЕ ВЫВОДЫ\n")
 
         for insight in insights:
