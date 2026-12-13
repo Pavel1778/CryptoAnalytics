@@ -18,6 +18,19 @@ COLUMNS = [
     "low", "close", "volume", "quote_volume"
 ]
 
+KEY_COLUMNS = ["date", "source", "coin"]
+
+
+def normalize_frame(frame):
+    """Приводит ключевые поля к единому типу перед объединением."""
+    frame = frame.copy()
+    frame["date"] = pd.to_datetime(
+        frame["date"], errors="coerce"
+    ).dt.normalize()
+    frame["coin"] = frame["coin"].astype("string").str.strip().str.upper()
+    frame["source"] = frame["source"].astype("string").str.strip().str.lower()
+    return frame
+
 
 def fetch_binance(coin, symbol):
     url = f"{BINANCE_URL}/api/v3/klines"
@@ -116,7 +129,8 @@ def update_dataset():
     if not frames:
         raise RuntimeError("Не удалось получить данные ни из одного источника.")
 
-    new_data = pd.concat(frames, ignore_index=True)
+    new_data = normalize_frame(pd.concat(frames, ignore_index=True))
+    new_data["_priority"] = 1
 
     if binance_data:
         pd.concat(binance_data).to_csv(RAW_BINANCE_FILE, index=False)
@@ -125,15 +139,25 @@ def update_dataset():
         pd.concat(bitstamp_data).to_csv(RAW_BITSTAMP_FILE, index=False)
 
     if DATASET_FILE.exists():
-        old_data = pd.read_csv(DATASET_FILE)
+        old_data = normalize_frame(pd.read_csv(DATASET_FILE))
+        old_data["_priority"] = 0
         new_data = pd.concat([old_data, new_data], ignore_index=True)
 
-    new_data = new_data.drop_duplicates(
-        ["date", "source", "coin"], keep="last"
-    )
+    new_data = new_data.dropna(subset=KEY_COLUMNS)
+
+    if new_data.empty:
+        raise RuntimeError(
+            "После объединения не осталось корректных записей."
+        )
+
+    # Новые строки важнее старых; среди дублей старого файла остаётся
+    # строка с максимальным quote_volume — как в clean_data.
     new_data = new_data.sort_values(
-        ["coin", "source", "date"]
+        ["_priority", "quote_volume"], na_position="first"
     )
+    new_data = new_data.drop_duplicates(KEY_COLUMNS, keep="last")
+    new_data = new_data.drop(columns="_priority")
+    new_data = new_data.sort_values(["coin", "source", "date"])
 
     new_data.to_csv(DATASET_FILE, index=False)
     return new_data

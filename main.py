@@ -15,6 +15,28 @@ from modules.pipeline import run_pipeline
 console = Console()
 
 
+def show_structure(structure):
+    if not structure:
+        return
+
+    table = Table(
+        title="Структура исходного датасета",
+        box=box.SIMPLE,
+        title_style="bold cyan"
+    )
+    table.add_column("Столбец", style="cyan")
+    table.add_column("Тип данных", style="white")
+
+    for column, dtype in structure["dtypes"].items():
+        table.add_row(column, dtype)
+
+    console.print(
+        f"[dim]Строк: {structure['rows']} · "
+        f"столбцов: {len(structure['columns'])}[/dim]"
+    )
+    console.print(table)
+
+
 def show_results(result):
     data = result.data
 
@@ -69,6 +91,7 @@ def main():
         with console.status("[cyan]Выполняется анализ..."):
             result = run_pipeline()
 
+        show_structure(result.structure)
         show_results(result)
         return 0
 

@@ -62,10 +62,10 @@ def save(fig, path):
     return path
 
 
-def percent(axis, signed=False):
+def percent(axis, signed=False, decimals=0):
     def fmt(value, _):
         sign = "+" if signed and value > 0 else ""
-        return f"{value:{sign}.0f}%"
+        return f"{value:{sign}.{decimals}f}%"
 
     axis.set_major_formatter(mticker.FuncFormatter(fmt))
 
@@ -144,7 +144,7 @@ def plot_source_diff(data, out):
 
     ax.set_xticks(x)
     ax.set_xticklabels(comp["coin"])
-    percent(ax.yaxis)
+    percent(ax.yaxis, decimals=2)
     ax.set_xlabel("Криптовалюта")
     ax.set_ylabel("Расхождение цен, %")
     ax.legend(loc="upper left")

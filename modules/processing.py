@@ -10,6 +10,19 @@ NUMERIC_COLUMNS = [
 ]
 
 KEY_COLUMNS = ["date", "source", "coin"]
+OTHER_COLUMNS = [
+    column for column in REQUIRED_COLUMNS
+    if column not in KEY_COLUMNS
+]
+
+
+def dataset_structure(data):
+    """Компактное описание структуры исходного датасета."""
+    return {
+        "rows": len(data),
+        "columns": list(data.columns),
+        "dtypes": {column: str(dtype) for column, dtype in data.dtypes.items()},
+    }
 
 
 def load_dataset(path):
@@ -45,8 +58,13 @@ def clean_data(data, verbose=True):
     for column in NUMERIC_COLUMNS:
         data[column] = pd.to_numeric(data[column], errors="coerce")
 
-    # Пропуски в ключевых полях
-    stats["missing"] = int(data[KEY_COLUMNS].isna().any(axis=1).sum())
+    # Пропуски: ключевые поля и прочие обязательные значения считаются
+    # раздельно, чтобы строки не учитывались дважды.
+    missing_key = data[KEY_COLUMNS].isna().any(axis=1)
+    missing_other = data[OTHER_COLUMNS].isna().any(axis=1) & ~missing_key
+    stats["missing_key"] = int(missing_key.sum())
+    stats["missing_other"] = int(missing_other.sum())
+    stats["missing"] = stats["missing_key"] + stats["missing_other"]
     data = data.dropna(subset=REQUIRED_COLUMNS)
 
     # Проверка корректности рыночных значений: цены > 0, объёмы >= 0, OHLC
@@ -82,7 +100,8 @@ def clean_data(data, verbose=True):
     if verbose:
         print("Очистка данных:")
         print(f"  строк до очистки:        {stats['rows_before']}")
-        print(f"  пропусков в ключах:      {stats['missing']}")
+        print(f"  пропусков в ключах:      {stats['missing_key']}")
+        print(f"  пропусков в значениях:   {stats['missing_other']}")
         print(f"  некорректных значений:   {stats['invalid_values']}")
         print(f"  удалено дубликатов:      {stats['duplicates_removed']}")
         print(f"  конфликтующих групп:     {stats['conflicting_groups']}"

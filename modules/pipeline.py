@@ -7,7 +7,9 @@ from time import perf_counter
 import pandas as pd
 
 from config import DATASET_FILE, RESULTS_DIR, CHARTS_DIR
-from modules.processing import load_dataset, clean_data, filter_data
+from modules.processing import (
+    load_dataset, clean_data, filter_data, dataset_structure
+)
 from modules.analysis import (
     build_summary, calculate_drawdowns,
     source_price_difference, key_insights
@@ -23,6 +25,8 @@ class AnalysisResult:
     summary: object = None
     chart_paths: object = None
     duration_s: float = 0
+    structure: object = None
+    stats: object = None
 
 
 def run_pipeline():
@@ -34,6 +38,7 @@ def run_pipeline():
         )
 
     raw = load_dataset(DATASET_FILE)
+    structure = dataset_structure(raw)
     data, stats = clean_data(raw)
 
     if data.empty:
@@ -86,9 +91,12 @@ def run_pipeline():
         file.write(f"Источников: {data.source.nunique()}\n\n")
         file.write("СТАТИСТИКА ОЧИСТКИ\n")
         file.write(f"- строк до очистки: {stats['rows_before']}\n")
+        file.write(f"- пропусков в ключах: {stats['missing_key']}\n")
+        file.write(f"- пропусков в значениях: {stats['missing_other']}\n")
         file.write(f"- удалено дубликатов: {stats['duplicates_removed']}\n")
         file.write(f"- конфликтующих групп: {stats['conflicting_groups']}\n")
-        file.write(f"- некорректных значений: {stats['invalid_values']}\n\n")
+        file.write(f"- некорректных значений: {stats['invalid_values']}\n")
+        file.write(f"- строк после очистки: {stats['rows_after']}\n\n")
         file.write("ОСНОВНЫЕ ВЫВОДЫ\n")
 
         for insight in insights:
@@ -106,5 +114,7 @@ def run_pipeline():
         data=data,
         summary=summary,
         chart_paths=chart_paths,
-        duration_s=duration
+        duration_s=duration,
+        structure=structure,
+        stats=stats
     )
