@@ -1,133 +1,105 @@
-"""Автоматический офлайн-конвейер обработки данных.
 
-Порядок шагов:
-1. загрузка локального датасета (Binance + Bitstamp);
-2. проверка структуры и очистка;
-3. расчёт производных показателей и аналитики;
-4. построение четырёх графиков;
-5. формирование текстового отчёта и summary.csv.
+"""Основной конвейер аналитической обработки."""
 
-Сетевые запросы здесь не выполняются: обновление данных — отдельное ручное
-действие в главном меню. Конвейер не создаёт HTML-галерей.
-"""
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-from datetime import datetime
-from pathlib import Path
+from dataclasses import dataclass
 from time import perf_counter
 
 import pandas as pd
 
-import config
-from modules.analysis import (build_summary, calculate_drawdowns,
-                              calculate_volume_dynamics, compare_sources,
-                              key_insights)
-from modules.data_sources import load_dataset, load_raw, source_status
-from modules.processing import clean_data, process_data, validate_structure
-from modules.report import save_report
-from modules.visualization import create_all_charts
+from config import DATASET_FILE, RESULTS_DIR, CHARTS_DIR
+from modules.processing import clean_data, filter_data
+from modules.analysis import (
+    build_summary, calculate_drawdowns,
+    compare_sources, key_insights
+)
+from modules.visualization import create_charts
 
 
 @dataclass
-class PipelineResult:
+class AnalysisResult:
     ok: bool
-    message: str = ""
-    data: pd.DataFrame = field(default_factory=pd.DataFrame)
-    summary: pd.DataFrame = field(default_factory=pd.DataFrame)
-    drawdowns: pd.DataFrame = field(default_factory=pd.DataFrame)
-    volume_dynamics: pd.DataFrame = field(default_factory=pd.DataFrame)
-    source_comparison: pd.DataFrame = field(default_factory=pd.DataFrame)
-    insights: dict = field(default_factory=dict)
-    cleaning_stats: dict = field(default_factory=dict)
-    chart_paths: list = field(default_factory=list)
-    report_path: Path | None = None
-    summary_path: Path | None = None
-    duration_s: float = 0.0
-    generated_at: datetime | None = None
+    message: str
+    data: object = None
+    summary: object = None
+    chart_paths: object = None
+    duration_s: float = 0
 
 
-def _report_meta(data, summary):
-    status = source_status(data)
-    completeness = ", ".join(
-        f"{config.SOURCE_LABELS.get(src, src)}: {st['rows']} записей, {st['coins']} монет"
-        for src, st in status.items())
-    return {
-        "period": f"{data['date'].min().date()} — {data['date'].max().date()}",
-        "coins": " ".join(sorted(data["coin"].unique())),
-        "n_coins": int(data["coin"].nunique()),
-        "rows": len(data),
-        "completeness": completeness,
-        "summary_binance": summary[summary["source"] == "binance"]
-        if "binance" in set(summary["source"]) else summary,
-    }
-
-
-def run_pipeline(dataset=None, charts_dir=None, results_dir=None):
-    """Выполнить полный офлайн-цикл. Вернуть PipelineResult."""
+def run_pipeline():
     started = perf_counter()
-    charts_dir = Path(charts_dir or config.CHARTS_DIR)
-    results_dir = Path(results_dir or config.RESULTS_DIR)
 
-    source_note = ""
-    if dataset is None:
-        dataset = load_dataset()
-        if dataset is None or dataset.empty:
-            raw = load_raw()
-            if raw is not None and not raw.empty:
-                dataset = raw
-                source_note = ("Очищенный датасет отсутствовал: использованы сырые "
-                               "данные data/raw/ после проверки и очистки.")
+    if not DATASET_FILE.exists():
+        raise FileNotFoundError(
+            f"Датасет не найден: {DATASET_FILE}"
+        )
 
-    def failed(message, **kwargs):
-        kwargs.setdefault("duration_s", perf_counter() - started)
-        return PipelineResult(False, message, **kwargs)
+    raw = pd.read_csv(DATASET_FILE)
+    data = clean_data(raw)
 
-    if dataset is None or dataset.empty:
-        return failed("Локальный датасет не найден или пуст (data/market_data.csv).")
+    if data.empty:
+        raise ValueError("После очистки датасет оказался пустым.")
 
-    problems = validate_structure(dataset)
-    if problems:
-        return failed("Структура данных некорректна: " + "; ".join(problems))
+    # Анализируем данные за последний год.
+    latest_date = data["date"].max()
+    start_date = latest_date - pd.Timedelta(days=365)
 
-    clean, stats = clean_data(dataset)
-    if clean.empty:
-        return failed("После проверки и очистки не осталось корректных записей.",
-                      cleaning_stats=stats)
+    data = filter_data(
+        data,
+        start=start_date,
+        end=latest_date
+    )
 
-    processed = process_data(clean)
-    if processed.empty:
-        return failed("Не удалось рассчитать производные показатели.",
-                      cleaning_stats=stats)
+    if data.empty:
+        raise ValueError("После фильтрации датасет оказался пустым.")
 
-    summary = build_summary(processed)
-    if summary.empty:
-        return failed("Недостаточно данных для аналитических расчётов.",
-                      data=processed, cleaning_stats=stats)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    drawdowns = calculate_drawdowns(processed)
-    volume_dynamics = calculate_volume_dynamics(processed)
-    source_comparison = compare_sources(processed)
+    summary = build_summary(data)
+    drawdowns = calculate_drawdowns(data)
+    comparison = compare_sources(data)
+
+    summary.to_csv(
+        RESULTS_DIR / "summary.csv", index=False
+    )
+    comparison.to_csv(
+        RESULTS_DIR / "source_comparison.csv", index=False
+    )
+    drawdowns.to_csv(
+        RESULTS_DIR / "drawdowns.csv", index=False
+    )
+
+    chart_paths = create_charts(
+        data, summary, CHARTS_DIR
+    )
+
     insights = key_insights(summary)
 
-    chart_paths = create_all_charts(processed, charts_dir)
-    report_path = save_report(summary, drawdowns, volume_dynamics, results_dir,
-                              source_comparison=source_comparison,
-                              meta=_report_meta(processed, summary))
+    with open(
+        RESULTS_DIR / "report.txt", "w", encoding="utf-8"
+    ) as file:
+        file.write("CRYPTOANALYTICS — ИТОГОВЫЙ ОТЧЁТ\n")
+        file.write("=" * 45 + "\n\n")
+        file.write(f"Период: {data.date.min().date()} — ")
+        file.write(f"{data.date.max().date()}\n")
+        file.write(f"Количество записей: {len(data)}\n")
+        file.write(f"Криптовалют: {data.coin.nunique()}\n")
+        file.write(f"Источников: {data.source.nunique()}\n\n")
+        file.write("ОСНОВНЫЕ ВЫВОДЫ\n")
 
-    return PipelineResult(
+        for insight in insights:
+            file.write(f"- {insight}\n")
+
+        file.write("\nСРАВНЕНИЕ ИСТОЧНИКОВ\n")
+        file.write(comparison.to_string(index=False))
+        file.write("\n")
+
+    duration = perf_counter() - started
+
+    return AnalysisResult(
         ok=True,
-        message=source_note or "Обработка завершена.",
-        data=processed,
+        message="Анализ успешно завершён.",
+        data=data,
         summary=summary,
-        drawdowns=drawdowns,
-        volume_dynamics=volume_dynamics,
-        source_comparison=source_comparison,
-        insights=insights,
-        cleaning_stats=stats,
         chart_paths=chart_paths,
-        report_path=Path(report_path),
-        summary_path=results_dir / "summary.csv",
-        duration_s=perf_counter() - started,
-        generated_at=datetime.now().astimezone(),
+        duration_s=duration
     )
