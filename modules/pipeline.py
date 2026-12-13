@@ -7,8 +7,9 @@
 4. построение четырёх графиков;
 5. формирование текстового отчёта и summary.csv.
 
-Сетевые запросы здесь не выполняются: обновление данных — отдельное ручное
-действие в главном меню. Конвейер не создаёт HTML-галерей.
+Сетевые запросы выполняет модуль data_sources до запуска конвейера;
+сам конвейер работает с уже загруженным и объединённым датасетом и не создаёт
+HTML-галерей.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from time import perf_counter
 import pandas as pd
 
 import config
+from modules import filtering
 from modules.analysis import (build_summary, calculate_drawdowns,
                               calculate_volume_dynamics, compare_sources,
                               key_insights)
@@ -95,7 +97,15 @@ def run_pipeline(dataset=None, charts_dir=None, results_dir=None):
         return failed("После проверки и очистки не осталось корректных записей.",
                       cleaning_stats=stats)
 
-    processed = process_data(clean)
+    # Фильтрация по положительной цене и сортировка по дате — явный этап
+    # подготовки данных перед аналитикой.
+    prepared = filtering.filter_data(clean, price_min=0.0)
+    prepared = filtering.sort_data(prepared, by="date", ascending=True)
+    if prepared.empty:
+        return failed("После фильтрации не осталось корректных записей.",
+                      cleaning_stats=stats)
+
+    processed = process_data(prepared)
     if processed.empty:
         return failed("Не удалось рассчитать производные показатели.",
                       cleaning_stats=stats)

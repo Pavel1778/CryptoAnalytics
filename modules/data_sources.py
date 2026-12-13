@@ -230,31 +230,6 @@ def load_raw():
     return pd.concat(frames, ignore_index=True)
 
 
-def fetch_all(coins=None, days=None):
-    """Скачать данные обоих источников. Вернуть (df, failures, per_source_counts)."""
-    coins = coins or config.COINS
-    days = days or config.HISTORY_DAYS
-    frames, failures = [], []
-    per_source = {"binance": 0, "bitstamp": 0}
-
-    for source, fetcher in (("binance", _fetch_binance_pair),
-                            ("bitstamp", _fetch_bitstamp_pair)):
-        print(f"  Источник: {source}...")
-        for code, info in coins.items():
-            part, error = fetcher(code, info, days)
-            if error or part is None or part.empty:
-                failures.append((source, code, error))
-                print(f"    {code}: не получено ({error})")
-                continue
-            frames.append(part)
-            per_source[source] += len(part)
-        print(f"    {source}: {per_source[source]} записей")
-
-    if not frames:
-        return pd.DataFrame(columns=DATASET_COLUMNS), failures, per_source
-    return pd.concat(frames, ignore_index=True), failures, per_source
-
-
 def fetch_by_source(coins=None, days=None, sources=None):
     """Скачать данные и вернуть (dict по источникам, failures, per_source)."""
     coins = coins or config.COINS
@@ -344,18 +319,6 @@ def update_dataset(coins=None, days=None, path=None, sources=None):
         save_dataset_atomic(combined_clean, path)
         result["saved"] = True
     return result
-
-
-def by_source(df, source):
-    if df is None or df.empty or "source" not in df.columns:
-        return df
-    return df[df["source"] == source].reset_index(drop=True)
-
-
-def available_sources(df):
-    if df is None or df.empty or "source" not in df.columns:
-        return []
-    return sorted(df["source"].dropna().unique())
 
 
 def source_status(df):
