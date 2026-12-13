@@ -130,10 +130,13 @@
 - `results/drawdowns.csv` — рассчитанные просадки.
 - `results/report.txt` — текстовые выводы и статистика очистки.
 - `results/charts/` — сохранённые графики.
-- `results/presentation.pptx` — презентация (7 слайдов).
-- `results/presentation.pdf` — PDF-версия для предпросмотра.
-- `results/presentation_preview.png` — контактный лист всех слайдов.
-- `results/presentation_assets/` — PNG-ассеты презентации.
+- `results/presentation.pptx` — полная презентация (12 слайдов: 7 основных + 5 приложений).
+- `results/presentation.pdf` — PDF полной версии (12 страниц).
+- `results/presentation_preview.png` — контактный лист полной версии.
+- `results/presentation_7slides.pptx` — компактная версия для строгой сдачи (7 слайдов, 4 графика, 2 примера GPT-4).
+- `results/presentation_7slides.pdf` — PDF компактной версии (7 страниц).
+- `results/presentation_7slides_preview.png` — контактный лист компактной версии.
+- `results/presentation_assets/` — PNG-ассеты обеих версий.
 - `REPORT.md` — исходный текст отчёта.
 - `REPORT.docx` — отчёт в формате Word.
 - `tools/build_presentation.py` — генератор презентации и ассетов.
