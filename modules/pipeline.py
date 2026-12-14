@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from time import perf_counter
+from pathlib import Path
 
 import pandas as pd
 
@@ -18,11 +19,10 @@ from modules.visualization import create_charts
 
 @dataclass
 class AnalysisResult:
-    data: object
-    chart_paths: object
+    data: pd.DataFrame
+    chart_paths: list[Path]
     duration_s: float
-    structure: object
-
+    structure: dict
 
 def run_pipeline():
     started = perf_counter()

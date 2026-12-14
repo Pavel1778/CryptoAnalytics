@@ -35,7 +35,7 @@ def main():
     if len(sys.argv) > 2 or (
         len(sys.argv) == 2 and sys.argv[1] != "--update"
     ):
-        print("Использование: python3 main.py [--update]")
+        print("Используйте: python3 main.py [--update]")
         return 2
 
     try:

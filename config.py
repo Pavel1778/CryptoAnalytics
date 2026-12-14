@@ -8,7 +8,7 @@ DATA_DIR = BASE_DIR / "data"
 RESULTS_DIR = BASE_DIR / "results"
 CHARTS_DIR = RESULTS_DIR / "charts"
 
-DATASET_FILE = DATA_DIR / "market_data.csv"
+DATASET_FILE = DATA_DIR / "market_data_corrupted.csv"
 
 BINANCE_URL = "https://data-api.binance.vision"
 BITSTAMP_URL = "https://www.bitstamp.net/api/v2"
