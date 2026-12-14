@@ -1,4 +1,3 @@
-
 """Получение исторических данных Binance и Bitstamp."""
 
 from datetime import datetime, timedelta, timezone
@@ -8,8 +7,7 @@ import requests
 
 from config import (
     COINS, HISTORY_DAYS, REQUEST_TIMEOUT,
-    BINANCE_URL, BITSTAMP_URL, DATASET_FILE,
-    RAW_BINANCE_FILE, RAW_BITSTAMP_FILE
+    BINANCE_URL, BITSTAMP_URL, DATASET_FILE
 )
 from modules.processing import clean_data
 
@@ -106,7 +104,6 @@ def fetch_bitstamp(coin, symbol):
 
 
 def update_dataset():
-    RAW_BINANCE_FILE.parent.mkdir(parents=True, exist_ok=True)
     DATASET_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     binance_data = []
@@ -133,12 +130,6 @@ def update_dataset():
     new_data = normalize_frame(pd.concat(frames, ignore_index=True))
     new_data, _ = clean_data(new_data, verbose=False)
     new_data["_priority"] = 1
-
-    if binance_data:
-        pd.concat(binance_data).to_csv(RAW_BINANCE_FILE, index=False)
-
-    if bitstamp_data:
-        pd.concat(bitstamp_data).to_csv(RAW_BITSTAMP_FILE, index=False)
 
     if DATASET_FILE.exists():
         old_data = normalize_frame(pd.read_csv(DATASET_FILE))

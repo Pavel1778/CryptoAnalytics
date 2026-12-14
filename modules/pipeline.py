@@ -1,4 +1,3 @@
-
 """Основной конвейер аналитической обработки."""
 
 from dataclasses import dataclass
@@ -19,14 +18,10 @@ from modules.visualization import create_charts
 
 @dataclass
 class AnalysisResult:
-    ok: bool
-    message: str
-    data: object = None
-    summary: object = None
-    chart_paths: object = None
-    duration_s: float = 0
-    structure: object = None
-    stats: object = None
+    data: object
+    chart_paths: object
+    duration_s: float
+    structure: object
 
 
 def run_pipeline():
@@ -109,12 +104,8 @@ def run_pipeline():
     duration = perf_counter() - started
 
     return AnalysisResult(
-        ok=True,
-        message="Анализ успешно завершён.",
         data=data,
-        summary=summary,
         chart_paths=chart_paths,
         duration_s=duration,
         structure=structure,
-        stats=stats
     )

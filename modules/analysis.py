@@ -1,4 +1,3 @@
-
 """Аналитические расчёты с использованием Pandas и NumPy."""
 
 import numpy as np
@@ -111,9 +110,15 @@ def key_insights(summary):
     if summary.empty:
         return ["Недостаточно данных для выводов."]
 
-    best = summary.loc[summary["change_pct"].idxmax()]
-    worst = summary.loc[summary["change_pct"].idxmin()]
-    safest = summary.loc[summary["annual_volatility_pct"].idxmin()]
+    # Для выводов берём один источник (Binance), чтобы одна и та же монета
+    # не попадала в выборку дважды.
+    base = summary[summary["source"] == "binance"]
+    if base.empty:
+        base = summary
+
+    best = base.loc[base["change_pct"].idxmax()]
+    worst = base.loc[base["change_pct"].idxmin()]
+    safest = base.loc[base["annual_volatility_pct"].idxmin()]
 
     return [
         f"Наибольшая доходность: {best.coin} ({best.source}), "
