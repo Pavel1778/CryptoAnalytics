@@ -165,3 +165,16 @@
 Фактические итоги за последний год (Binance): все 10 активов в минусе —
 от −47 % (BTC) до −73 % (DOT); наименьший риск у BTC (волатильность ≈ 48 %);
 среднее расхождение цен Binance и Bitstamp ≈ 0.09 %.
+
+## Быстрый старт
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt   # если файл есть
+python main.py
+```
+
+## Структура
+
+`data/`, `docs/`, `modules/`, `results/`
