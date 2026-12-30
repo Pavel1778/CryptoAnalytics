@@ -1,15 +1,8 @@
-venv/
-.venv/
 __pycache__/
 *.pyc
-.pytest_cache/
+.venv/
+venv/
 .env
-.env.*
-!.env.example
-*.pem
-*.key
-
-# Учебное задание — внешний источник требований, не входит в сдаваемый проект
-ТЗ*.docx
-*.docx
-!REPORT.docx
+*.log
+.ipynb_checkpoints/
+.DS_Store
